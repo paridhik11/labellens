@@ -337,7 +337,9 @@ def extract_label_modes(
     budget = Deadline(budget_s)
     ocr_budget = budget.stage(0.8)
     with Image.open(path) as photo:
-        photo = photo.convert("RGB")
+        from src.cv.image_io import oriented_rgb
+
+        photo = oriented_rgb(photo)
         shrink = 1.0
         if max_side is not None and max(photo.size) > max_side:
             shrink = max_side/max(photo.size)

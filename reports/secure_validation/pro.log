@@ -1,0 +1,33 @@
+PASS    0.1s  sample files are byte-identical to their sources  golden PDF 764a23f9ceb0 rendered now = sample copy; template copy identical
+PASS    0.2s  open Products, LIVE API indicator  8 products listed; Refresh help "Reloads the product list from the server."; 8 of 8 product(s) shown. 1 internal intake record (label reads before saving) is hidden.; user Local Editor (editor)
+PASS    0.0s  search filtering  exampledevice -> 1 rows, nonsense -> no-match message, ExampleDevice -> 1 row(s)
+PASS   26.1s  add sample Golden Pump (read, correct, save)  prd_fc65209d; empty model refused first ("The label template prints these fields, so they cannot be empty: Model. Type them from the"); unclear highlighted: model, lot, expiry, sterilization, storage; required panel [manufacturer:found+passage udi:found+passage lot:found+passage expiry:found+passage barcode:found+passage]; unassigned lines [cl] Xx]; prefilled lot LOT1, expiry 2030-06-30, udi 00000000000000, serial SN1, model "GP-100"
+PASS    0.2s  run check (inspect)  Run check on L1; No critical finding; 1 finding(s), 1 say a person must look; 3 human-review items; extraction_unreliable note true; help lines 3; lot before LOT1
+PASS    1.1s  Ask the regulations: expiry question returns 21 CFR 801 passages, off-topic abstains  expiry: 3 passages, first "21 CFR 801.18 Format of dates provided on a medical device l", 8 marked words, +0 more; "weather in Paris tomorrow": abstained; "benefits of golden pump": folded as not defined; "what is sterilization in medical?": folded; 4 turns kept; no X-Mock responses
+PASS    7.6s  Ask with AI: a verified answer or the passages with the reason (about 50 s)  fallback model_unavailable; 3 passages; Model qwen2.5:3b-instruct-q4_K_M, 0.4 s. The model may only use the retrieved pa
+PASS    1.8s  Ask with AI timeout: passages with a note, no error (job never finishes, clock jumped)  fallback timeout with 3 passages
+PASS    0.7s  Retrieval lab: one query, five systems, agreement marked  BM25, TF-IDF, DENSE, HYBRID, E5B (FINAL); 25 cells, 22 marked as agreement; 8 different passages in the five top-5 lists; 5 appear in three or more systems (marked)
+PASS    0.0s  back from the lab to the product  check stage shown again
+PASS    1.1s  invalid value error and Retry  ambiguous date: "Not assessed (ambiguous_date): '03/04/2028' could be day first or month first. Write it as YYYY-MM-DD."; same lot: "no_change: lot already has this value ('LOT1'); nothing to change. "; both Retry buttons re-sent and showed the API answer again
+PASS    0.8s  change lot to LOT2, confirm checklist  affected items: linked_label, linked_label; uploaded label so barcode decision deferred to Generate: true; checklist confirmed
+PASS    1.8s  generate revised artwork: barcode REGENERATE  lbv_69c37cea; REGENERATE; DRAFT preview drawn
+PASS    7.6s  re-check the lot version  No critical finding; findings B-LOT, X-HEALTH; B-LOT citation: 21 CFR 801.40: Form of a unique device identifier. Open the 
+PASS    0.2s  what changed: versions and history say lot X to LOT2 with the change id  L1: first upload; L2: lot LOT1 → LOT2 (change chg_41a251b4); history: "Change requested: lot LOT1 → LOT2", "Record v2: lot LOT1 → LOT2 (change chg_41a251b4)"
+PASS    0.1s  reload the page: the saved check comes back  Showing the saved check chk_0d5f13ce from 2026-12-23 19:59:58 UTC. Press Run check to check again.
+PASS    0.5s  Finding cards: field, product value, result, rule, top passage  name=Golden Pump (p Not checked [P-NAME not checked] no passage; model=GP-100 Not checked [P-REF not checked] no passage; manufacturer=Demo Labs Needs review [P-MFR not checked, R-NAMEPLACE not checked, S-MFR a person must look] 21 CFR 801.1 +more; manufacturer_address=12 Demo Road Not checked [P-ADDR not checked, R-NAMEPLACE not checked] 21 CFR 801.1 +more; udi_di=00000000000000 Passed [P-UDI pass, R-UDI pass, B-GS1 pass] 21 CFR 801.20 +more; lot=LOT2 Needs review [B-LOT a person must look] 21 CFR 801.40; expiry=2030-06-30 Needs review [D-FMT not checked, B-EXP pass, S-EXP a person must look] 21 CFR 801.18 +more
+PASS    0.9s  change name: barcode KEEP, confirm  barcode KEEP: KEEP
+PASS    1.8s  generate the name version (KEEP)  lbv_f4abeb93, barcode KEEP
+PASS    0.6s  blocked approval (no re-check yet) shows the API message  check_required: An approval needs the check_id of a passed check.
+PASS    7.8s  reviewer: re-check, comment, approve  Recorded: approve by local_reviewer (rev_16668699). Status is now reviewed.; 1 decision row(s) listed
+PASS    0.4s  export: download PDF, hash and DRAFT  lbv_f4abeb93.pdf, 2753 bytes, sha256 on disk 06ac1e153a42; Downloaded 2753 bytes as lbv_f4abeb93.pdf. The sha256 computed in this browser matches the recorded hash. Mark on the file: DRAFT, not for production | TEST DATA | DRAFT.; findings report lbv_f4abeb93_findings.txt 30 lines
+PASS    1.8s  print verification on a rasterized copy of the approved PDF  outcome match (a perfect digital render, not a photo of a real print)
+PASS    0.0s  history  32 events: review.approved, check.recorded, export.downloaded, artwork.generated, label.version_created, template.version_created, product.version_created, change.assessment_confirmed, change.confirmed, change.assessed, change.created, extraction.confirmed
+PASS   10.3s  second product: upload golden_label.pdf, type fields by hand  prd_13409955; record shows the typed model HP-200 and sterilization Gamma
+PASS    0.8s  second product: change expiry, confirm  affected: linked_label, linked_label; confirmed
+PASS   21.4s  two images of one label (PNG and WebP): both read, merged into one form  Chosen: two_a.png (5614 KB, image/png, source upload) and 1 more image(s): two_b.webp; merged read: name "TEST SENSOR 001", model "TEST-M001", lot "TESTLOT0011504"
+PASS    0.2s  layout at 1024 px (no horizontal scroll)  scrollWidth 1024
+PASS    2.1s  API unreachable: clear error, LIVE indicator, Retry recovers  Cannot reach the LabelLens API at http://127.0.0.1:8043 (Failed to fetch). Check that scripts/run_demo.py is running, then press Retry.; after Retry the list loaded again
+PASS    0.5s  camera denied: clear message, upload still works  Camera permission was denied. Allow the camera for this page in the browser settings, or upload a file instead. | file upload still enabled
+PASS    3.4s  camera with a fake device: capture and read  Chosen: camera.png (54 KB, image/png, source camera); API answered: retake_photo: The photo is too blurry to read. Hold the camera steady and focus on the label. (reasons: blur)
+
+31 steps, 0 FAIL

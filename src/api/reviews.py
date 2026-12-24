@@ -5,8 +5,8 @@ Checks run in this order, and the first failure wins (nothing is written on fail
 2. the version must exist (404)
 3. decision must be valid (422), return and reject need a comment (422 comment_required)
 4. the change must be open (409 change_closed) and this must be its latest version (409 version_superseded)
-5. approve only: submitter cannot approve (403 self_approval_forbidden), check_id required (422),
-   artifact hash must match (409 hash_mismatch), the check must be a passed check of the same
+5. approve only: version creator and change submitter cannot approve (403 self_approval_forbidden),
+   check_id required (422), artifact hash must match (409 hash_mismatch), the check must be a passed check of the same
    version and hash (409 check_not_passed); for generated artwork it must be a `self_check` (the re-check),
    not the layout check written at generation
 Then the Review row and an AuditEvent are appended.
@@ -75,6 +75,8 @@ def record_review(
         ).first()
 
     if decision == "approve":
+        if version.created_by == user.user_id:
+            raise ApiError(403, "self_approval_forbidden", "The creator of a label version cannot approve it.")
         if change is not None and change.created_by == user.user_id:
             raise ApiError(403, "self_approval_forbidden", "The submitter of a change cannot approve it.")
         if assessment is not None and not assessment.confirmed:

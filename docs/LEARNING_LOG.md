@@ -1113,3 +1113,150 @@ The local 3b model picks sentence numbers from the retrieved chunks and the answ
 4. **How I verified it:** fast suite, ruff, pro_e2e, demo_e2e with the AI stage, check_ask_panel and a rehearsal driver with screenshots; numbers in `reports/final_polish.md`.
 5. **Check yourself:** `filter_chunks` in `src/rag/applicability.py`; `abstainKind` in `ui/js/ask-panel.js`; `guessNames` and `namesWord` in `ui/js/public-scan.js`.
 6. **Unsure:** the photo name lookup rule was adjusted on the same recorded OCR lines it was measured on; the live-label gate is a probe, not an evaluation.
+
+## Local project audit, step 1 (2026-12-22)
+
+1. **What I did:** Read the main guidance, architecture, workflow and limit documents and traced the corresponding startup, storage, retrieval and review code. Checked the local Python environments and ran the baseline tests. Reproduced a creator approving an uploaded label without a change request in an isolated in-memory database. Recorded prioritized findings; this is an initial audit, not a completed review of every file or a fully working demo.
+2. **Files created or changed:** `docs/PROJECT_AUDIT.md` records architecture, confirmed findings, limits and follow-up work. `docs/LEARNING_LOG.md` records this step. Application code and evaluation data were unchanged.
+3. **How it works:** An approval should work like a second person checking a document: the creator and approver must differ even when no change request exists. The current server checks the change author but misses the version creator in that case. BM25, the word-based search, works locally; model-based search still needs its missing index files.
+4. **How I verified it:** Exact command: `ruff check src tests`. Actual output: `All checks passed!`. Exact command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 /opt/anaconda3/envs/labellens-cv/bin/python -m pytest -q -m 'not slow' -o faulthandler_timeout=60`. Actual final output:
+
+   ```text
+   FAILED tests/test_final_polish_ui.py::test_pro_finding_cards_replace_field_buttons
+   1 failed, 1102 passed, 2 skipped, 5 deselected in 128.30s (0:02:08)
+   ```
+
+   An isolated API check returned `Health: 200 {'status': 'ok'}`, `Products: 200`, `Unimplemented contract operations: 0`, and `BM25 retrieval hits: 3`. The approval reproduction printed `Same creator and approver: True` and `Approval decision: approve`.
+5. **What you should check yourself:** Read the approval gap and the outdated UI test expectation in the audit. Check the proposed order of fixes. Distinguish newly observed results from historical photo-recognition measurements.
+6. **What I am unsure about or assumed:** Used the existing Python 3.12 CV environment, not a clean install. Full browser workflows, model/index setup, live services, additional CV/generation tests and real-photo evaluation remain unverified. `AGENTS.md` requires a pause for `continue` after each step.
+
+## Step 2: reliable local demo and verifiable results (2026-12-23 to 2026-12-24)
+
+1. **What I did:** Fixed creator self-approval and bounded uploads before their file contents are parsed. Added a timeout to native PDF previews and checked that failures leave no partial draft. Repaired stale UI tests, aligned the local demo dependencies, built the missing indexes and verified the actual API and browser workflows. Wrote a reproducibility report that separates software checks from recognition accuracy and historical retrieval measurements.
+2. **Files created or changed:** `src/api/{body_limit,main,reviews}.py` and `src/gen/render.py` enforce the reliability fixes. Tests in `tests/`, `scripts/demo_e2e.py` and `ui/tools/{pro_e2e,public_smoke}.cjs` verify refusal, recovery and real workflows. Makefile, requirements, `.env.example`, CI, README and contract descriptions align setup with implementation. `docs/REPRODUCIBILITY.md` has the file-by-file reasons; `reports/local_validation/` stores actual result tables, API output and representative screenshots. The audit and this log record the current status.
+3. **How it works:** An approval is a second signature: an admin who creates label L1 cannot approve L1, while an independent reviewer can approve it after the matching check. A file hash is a fingerprint of exact file bytes; the export test recomputes it. Uploads count actual incoming bytes before the server's multipart parser, the component that splits a form into fields and files, can store an unbounded upload. Strict verification refuses to call a run successful when a failed stage was replaced with sample data.
+4. **How I verified it:** Exact command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 .venv312/bin/python -m pytest -q -o faulthandler_timeout=120`. Actual result:
+
+   ```text
+   1138 passed, 2 skipped in 385.85s (0:06:25)
+   ```
+
+   Exact commands: `.venv312/bin/python -m pip check` and `make lint`. Actual result lines:
+
+   ```text
+   No broken requirements found.
+   All checks passed!
+   ```
+
+   Exact command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 .venv312/bin/python scripts/demo_e2e.py --strict --base http://127.0.0.1:8042`. Actual summary:
+
+   ```text
+   20 passed, 0 used fallback data, 0 failed
+   stages answered from mock JSON: none
+   stages that used seeded data instead of the real result: none
+   strict verification: PASS (all stages real)
+   ```
+
+   Exact browser commands, environment and output artifacts are in `docs/REPRODUCIBILITY.md`. Actual final result lines:
+
+   ```text
+   31 steps, 0 FAIL
+   4 checks, 0 FAIL
+   ```
+
+   The expanded baseline was `1512 passed, 2 skipped, 5 deselected in 873.81s (0:14:33)`; it overlaps the main suite and must not be added to it. The actual legacy renderer rerun returned `10 passed in 204.50s (0:03:24)`. The final focused regression rerun returned `35 passed in 1.82s`. The sample evaluation returned nDCG@10 0.924 for TF-IDF/BM25, 0.992 dense, 0.986 hybrid on eight toy queries; `python -m src.ir.step18_config check` returned `config intact`. Those are functional checks, not a new held-out improvement.
+5. **What you should check yourself:** Compare the creator rule and upload boundary tests with their implementation. Read the strict API output and browser result tables, including the separate test scenarios for timeout and camera denial. Review the report's limits before using any project claims in a presentation or resume.
+6. **What I am unsure about or assumed:** The project environment inherits an existing CV environment, although its direct demo pins now match and pip check passes. Remote CI, real phone/physical-print accuracy and a running generative Ollama model were not verified. Demo identity headers, unresolved human-review work, durable workers and storage retention remain limits. No held-out settings, human grades or identifiers were invented or changed. The user's later instruction authorized continuous work through this reliability task; no remote commit or push was made.
+
+## Step 3: password accounts, durable delivery and camera orientation (2026-12-24)
+
+1. **What I did:** Replaced default professional identity headers with password login, revocable sessions and separate editor/reviewer accounts. Moved accepted background work into a persistent queue with supervised child processes and explicit crash outcomes. Corrected rotated and mirrored camera inputs before text reading, then measured the change with a frozen synthetic protocol. Verified actual browser login, independent approval and logout, and fixed a covered Sign out button in the Advanced view.
+2. **Files created or changed:** `src/api/{auth,auth_cli,models,main,routes,body_limit}.py` and `src/common/config.py` implement secure accounts and configuration. `src/api/{job_queue,worker,db,store,public_scans,mock_server}.py` persist delivery, isolate execution and preserve real route boundaries. `src/cv/{image_io,extract}.py`, `src/api/public_scan_worker.py` and `src/ndc/barcode.py` normalize displayed pixels. UI authentication/controller/API files and the real browser harnesses verify both professional views. Tests, requirements, Makefile, CI, `.env.example`, contracts and README align setup with the implementation. `docs/SECURE_VALIDATION.md` contains a complete per-file reason table, exact commands, results and limitations; the auth and photo docs explain behavior, and `reports/` preserves measured output. Local generated credentials remain only in ignored owner-readable `.env`.
+3. **How it works:** A session is a revocable sign-in record: the browser holds a random cookie while the database holds only its fingerprint. CSRF protection means a write must include a separate token, stopping an unrelated page from using the browser's cookie to act. A durable queue is a saved to-do list: accepted work survives a restart, and uncertain interrupted artwork changes fail visibly rather than silently running twice. EXIF is camera orientation metadata: a sideways stored image is made upright before OCR, which means converting pixels into text.
+4. **How I verified it:** Exact command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 .venv312/bin/python -m pytest -q tests src/cv src/gen -o faulthandler_timeout=120 > reports/secure_validation/pytest.log 2>&1`. Actual final output:
+
+   ```text
+   1574 passed, 2 skipped, 3 warnings in 309.51s (0:05:09)
+   ```
+
+   After the last UI adjustment, exact command: `.venv312/bin/python -m pytest tests/test_final_polish_ui.py tests/test_auth.py tests/test_api_mock_fallback.py -q --tb=short > reports/secure_validation/final_regression.log 2>&1`. Actual output:
+
+   ```text
+   ..........................s....                                          [100%]
+   30 passed, 1 skipped in 2.69s
+   ```
+
+   Exact command: `.venv312/bin/python -m ruff check src tests scripts/demo_flow.py scripts/cv_experiments/exif_eval.py`. Actual output: `All checks passed!`. Exact command: `.venv312/bin/python -m pip check`. Actual result line: `No broken requirements found.`. Exact command: `.venv312/bin/python -m src.ir.step18_config check`. Actual output: `config intact`. Exact command: `git diff --check`. Actual output was empty, exit 0.
+
+   Exact API command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 .venv312/bin/python scripts/demo_e2e.py --strict --base http://127.0.0.1:8043`. Actual summary:
+
+   ```text
+   20 passed, 0 used fallback data, 0 failed
+   stages answered from mock JSON: none
+   stages that used seeded data instead of the real result: none
+   strict verification: PASS (all stages real)
+   ```
+
+   The three exact browser commands and complete environment are in `docs/SECURE_VALIDATION.md`. Actual final lines:
+
+   ```text
+   31 steps, 0 FAIL
+   4 checks, 0 FAIL
+   4 authentication checks, 0 FAIL
+   ```
+
+   Exact photo commands are in `docs/PHOTO_ORIENTATION_RESULTS.md`. Actual validation output:
+
+   ```text
+   validation clean: 6 images, expected lines 36, baseline 4, candidate 12
+   validation scan: 6 images, expected lines 36, baseline 2, candidate 6
+   validation photo: 6 images, expected lines 36, baseline 10, candidate 30
+   ```
+
+   These are separate conditions on two synthetic labels with correlated variants, not real-phone accuracy. Focused test counts overlap the expanded suite.
+5. **What you should check yourself:** Review the default secure mode and the explicit demo escape hatch. Read the cookie-replay, killed-worker and malformed-task tests alongside their implementation. Compare the photo report's per-condition counts with the actual OCR strings, and avoid interpreting them as general accuracy.
+6. **What I am unsure about or assumed:** This is a single shared professional workspace, without tenant isolation, SSO or MFA. Real phone/physical-print accuracy, deployed HTTPS operations, clean isolated installation, remote CI, retention and a running Ollama model remain unverified. The three full-suite warnings concern the test-only Starlette transport. Live remote DailyMed fetching was not exercised; local/public workflows and six durable operation kinds were. No human grades or frozen IR settings were changed, and no remote commit or push was made. The user's continuous-work instruction authorized completing this combined reliability task without intermediate pauses.
+
+## Step 4: clean installation and honest phone-evaluation boundaries (2026-12-24)
+
+1. **What I did:** Installed all demo requirements in a new isolated environment, then rebuilt the default `.venv312` without inherited packages. Verified a separate clean Git clone without local secrets or ignored datasets, and reran real model and authenticated workflows. Inspected the actual failed GitHub run and prepared full-dependency Python 3.12 CI. Added a phone evaluator that requires declared human references, separate product families and a frozen validation policy, without inventing real-phone results.
+2. **Files created or changed:** `.github/workflows/ci.yml` uses isolated full-dependency verification and test artifacts. `pyproject.toml`, Makefile and README align the supported runtime and verification command. `scripts/verify_environment.py` and `tests/test_environment.py` check exact packages, isolation and native tools. `scripts/cv_experiments/phone_eval.py` and `tests/test_phone_eval.py` protect photo provenance, references, splits and scoring. `docs/PHONE_PHOTO_EVALUATION.md` explains acquisition and evaluation; `docs/CLEAN_INSTALL_VALIDATION.md` contains the complete per-file report and exact commands. `reports/clean_validation/` preserves real output and the proposed upload manifest; this log records the shortened report.
+3. **How it works:** An isolated environment does not borrow the old environment's packages; the verifier checks all 26 direct pins. Development photos choose changes, while validation photos check a frozen implementation. A product family and capture session cannot cross those groups. An image checksum identifies its bytes; predictions receive only the image path, and human text is used afterward for scoring. Extraction failures count as misses and unreadable fields are reported separately.
+4. **How I verified it:** From `/private/tmp/labellens-clean-final`, exact command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 /private/tmp/labellens-clean-312/bin/python -m pytest -q tests src/cv src/gen -m 'not slow' -o faulthandler_timeout=120`. Actual final output:
+
+   ```text
+   1585 passed, 2 skipped, 5 deselected, 4 warnings in 605.80s (0:10:05)
+   ```
+
+   Exact command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 /private/tmp/labellens-clean-312/bin/python -m pytest -q tests -m slow -o faulthandler_timeout=120`. Actual final output:
+
+   ```text
+   5 passed, 1186 deselected, 1 warning in 34.47s
+   ```
+
+   Exact command on the final evaluator files: `OMP_NUM_THREADS=1 /private/tmp/labellens-clean-312/bin/python -m pytest tests/test_phone_eval.py tests/test_environment.py -q --tb=short`. Actual final output:
+
+   ```text
+   17 passed in 0.48s
+   ```
+
+   Exact commands `.venv312/bin/python -m pip check`, `.venv312/bin/python -m ruff check src tests scripts/verify_environment.py scripts/cv_experiments/phone_eval.py`, and `.venv312/bin/python -m src.ir.step18_config check` returned:
+
+   ```text
+   No broken requirements found.
+   All checks passed!
+   config intact
+   ```
+
+   Exact API command: `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 OMP_NUM_THREADS=1 .venv312/bin/python scripts/demo_e2e.py --strict --base http://127.0.0.1:8043`. Actual summary:
+
+   ```text
+   20 passed, 0 used fallback data, 0 failed
+   stages answered from mock JSON: none
+   stages that used seeded data instead of the real result: none
+   strict verification: PASS (all stages real)
+   ```
+
+   The exact Chrome command and all raw output are in `docs/CLEAN_INSTALL_VALIDATION.md`; actual browser final line: `4 authentication checks, 0 FAIL`. `make verify-environment` exited 0, with isolated true and no errors in both environment reports. Counts overlap and must not be added. A long native renderer test printed a diagnostic thread snapshot and subsequently passed. The initial metadata-free source-copy attempt failed a Git inspection test; the final run used a real Git clone without changing that test.
+5. **What you should check yourself:** Check the isolated environment reports and the full-dependency CI workflow. Review the 87-file proposed publication manifest before approving its upload. Check that the phone evaluator rejects AI references and split contamination, and that fixture counts are not described as accuracy.
+6. **What I am unsure about or assumed:** System tools and model/index caches were retained, not freshly downloaded or installed. The actual latest pushed CI run is red on an obsolete UI expectation; the new code has not run on GitHub. Automatic approval review rejected the prepared upload because explicit authorization to publish this payload to the external repository was not established; no remote mutation occurred, and approval was requested. No genuine phone dataset with human-checked text was supplied. The frozen public photo downloader failed `candidate_02.jpg` checksum validation, so no old checksum or reference was rewritten. Phone accuracy and production readiness remain unverified; no new OCR rule or accuracy gain was claimed. The user's continuous-work request authorized completing local verification without intermediate pauses.

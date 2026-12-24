@@ -1,0 +1,7 @@
+{
+  "base": "http://127.0.0.1:8042",
+  "photo": "demo_photos/public/04_barcode_aspirin.jpg",
+  "checks": 4,
+  "failed": 0,
+  "source": "DailyMed artwork with simulated camera conditions, not a phone photo"
+}

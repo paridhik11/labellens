@@ -26,6 +26,8 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from src.common.config import workflow_account  # noqa: E402
+
 EDITOR, REVIEWER = "usr_demo_editor", "usr_demo_reviewer"
 SEED_L3 = "lbv_exampledevice_carton_l3"  # the seeded generated draft with a passed self-check
 SEED_L3_SHA = "23f81fcd260e85a1086f09eaf733427f7cbb09becdf887a081ee857dcad90b74"
@@ -43,17 +45,51 @@ class StageError(Exception):
 
 
 class Api:
-    """A thin client: one base URL, the X-User-Id stub header, and a list of the mock answers it has seen."""
+    """Use separate verified account sessions, or headers only when the server explicitly advertises demo mode."""
 
     def __init__(self, base: str) -> None:
         self.base = base.rstrip("/")
         self.http = requests.Session()
         self.mocks: list[str] = []
+        self.auth_mode: str | None = None
+        self.accounts: dict[str, tuple[requests.Session, str]] = {}
+        self.job_users: dict[str, str | None] = {}
 
-    def call(self, method: str, path: str, user: str | None = EDITOR, timeout: float = 60, **kwargs: Any) -> requests.Response:
+    def account(self, user: str) -> tuple[requests.Session, dict[str, str]]:
+        """Log each workflow actor in once, without sharing cookies across editor and reviewer identities."""
+        if self.auth_mode is None:
+            response = self.http.get(self.base + "/auth/session", timeout=10)
+            response.raise_for_status()
+            self.auth_mode = response.json()["mode"]
+        if self.auth_mode == "demo":
+            return self.http, {"X-User-Id": user}
+        if user not in self.accounts:
+            role = {EDITOR: "editor", REVIEWER: "reviewer"}.get(user)
+            if role is None:
+                raise StageError("The workflow needs a configured editor or reviewer account")
+            user_id, password = workflow_account(role)
+            if not user_id or not password:
+                raise StageError(f"Configure the {role} workflow account in .env before running authenticated checks")
+            client = requests.Session()
+            response = client.post(
+                self.base + "/auth/login", json={"user_id": user_id, "password": password}, timeout=15,
+            )
+            if response.status_code != 200:
+                raise StageError(f"The {role} workflow account could not sign in (HTTP {response.status_code})")
+            self.accounts[user] = (client, response.json()["csrf_token"])
+        client, csrf = self.accounts[user]
+        return client, {"X-CSRF-Token": csrf}
+
+    def call(
+        self, method: str, path: str, user: str | None = EDITOR, timeout: float = 60, **kwargs: Any,
+    ) -> requests.Response:
         """One request. Records `METHOD path` when the server answered from a mock."""
-        headers = {"X-User-Id": user} if user else {}
-        response = self.http.request(method, self.base + path, headers=headers, timeout=timeout, **kwargs)
+        client, headers = self.account(user) if user else (self.http, {})
+        response = client.request(method, self.base + path, headers=headers, timeout=timeout, **kwargs)
+        if response.status_code == 202 and "json" in response.headers.get("content-type", ""):
+            job_id = response.json().get("job_id")
+            if job_id:
+                self.job_users[job_id] = user
         if response.headers.get("X-Mock") == "true":
             self.mocks.append(f"{method} {path.split('?')[0]}")
         return response
@@ -69,7 +105,7 @@ class Api:
         """Poll a 202 job until it is done; raises StageError when it fails or runs out of time."""
         end = time.time() + limit
         while time.time() < end:
-            state = self.ok("GET", f"/jobs/{job['job_id']}", user=None)
+            state = self.ok("GET", f"/jobs/{job['job_id']}", user=self.job_users.get(job["job_id"], EDITOR))
             if state["state"] == "done":
                 return state
             if state["state"] == "failed":
@@ -139,7 +175,7 @@ def golden_truth_fields(record: dict[str, Any]) -> dict[str, str]:
 
 
 def render_golden_pdf(path: Path, record: dict[str, Any] | None = None) -> Path:
-    """Render the golden label with the real renderer (needs zxing-cpp and reportlab). Test data, so it is marked DRAFT."""
+    """Render the marked DRAFT test label with the real zxing-cpp/ReportLab renderer."""
     from src.common.schemas import ProductRecord
     from src.export.pdf import render_pdf
     from src.export.template import from_product
@@ -178,7 +214,8 @@ def register_golden(r: Runner, label: str = "Golden Pump (demo)") -> str:
     api.ok("POST", f"/products/{pid}/templates", json={"size_mm": template["size_mm"], "background": None,
                                                        "slots": template["slots"]})
     r.ctx.update(product_id=pid, record=product["record"])
-    return f"product {pid}, template {template['template_id']} ({template['size_mm']['w']} x {template['size_mm']['h']} mm)"
+    size = template["size_mm"]
+    return f"product {pid}, template {template['template_id']} ({size['w']} x {size['h']} mm)"
 
 
 def upload_and_extract(r: Runner, file: Path, source: str = "upload") -> str:
@@ -204,8 +241,9 @@ def confirm_fields(r: Runner, truth: dict[str, str]) -> str:
     ex = r.ctx["extraction"]["fields"]
     corrections = {k: v for k, v in truth.items() if ex.get(k, "").strip() != v}
     body = {"fields": {**{k: v for k, v in ex.items() if k in truth}, **corrections}}
-    confirmed = r.api.ok("POST", f"/label-versions/{r.ctx['version_id']}/extraction/confirm", json=body)
-    return f"confirmed {len(body['fields'])} fields, {len(corrections)} corrected by the user ({', '.join(corrections) or 'none'})"
+    r.api.ok("POST", f"/label-versions/{r.ctx['version_id']}/extraction/confirm", json=body)
+    corrected = ', '.join(corrections) or 'none'
+    return f"confirmed {len(body['fields'])} fields, {len(corrections)} corrected by the user ({corrected})"
 
 
 def inspect(r: Runner, user: str = EDITOR) -> str:
@@ -258,7 +296,8 @@ def generate(r: Runner) -> str:
     art = r.api.ok("GET", done["result_url"])
     r.ctx.update(gen_version=art["version_id"], gen_sha=art["artifact_sha256"], artwork=art)
     decision = art["barcode_decision"]["decision"]
-    return f"version {art['version_id']}, barcode {decision}, DRAFT mark {art['draft_watermark']}, sha {art['artifact_sha256'][:12]}"
+    return (f"version {art['version_id']}, barcode {decision}, DRAFT mark {art['draft_watermark']}, "
+            f"sha {art['artifact_sha256'][:12]}")
 
 
 def recheck(r: Runner, version: str | None = None) -> str:
@@ -273,8 +312,11 @@ def recheck(r: Runner, version: str | None = None) -> str:
     r.ctx["recheck"] = check
     if not check["passed"]:
         kinds = ", ".join(sorted({f"{f.get('rule_id', f['kind'])}" for f in check["findings"]}))
-        raise StageError(f"re-check did not pass ({len(check['findings'])} findings: {kinds}); approval needs a passed check")
-    return f"check {check['check_id']} passed, {len(check['findings'])} findings, {check.get('needs_human_count', 0)} need a human"
+        raise StageError(
+            f"re-check did not pass ({len(check['findings'])} findings: {kinds}); approval needs a passed check",
+        )
+    return (f"check {check['check_id']} passed, {len(check['findings'])} findings, "
+            f"{check.get('needs_human_count', 0)} need a human")
 
 
 def approve(r: Runner, version: str | None = None, sha: str | None = None, check: str | None = None) -> str:
@@ -333,7 +375,8 @@ def ai_answer(r: Runner) -> str:
     """The optional AI answer (mode=ai job). It always ends done; a missing model falls back to the passages."""
     api = r.api
     started = api.ok("POST", "/public/ask?mode=ai", user=None, json={
-        "question": "what does the label say about stomach bleeding", "product_id": r.ctx.get("medicine_id", "med_0faa3b41")})
+        "question": "what does the label say about stomach bleeding",
+        "product_id": r.ctx.get("medicine_id", "med_0faa3b41")})
     done = api.wait(started, limit=240)
     result = done.get("result", {})
     return (f"model {result.get('model')}, model_used {result.get('model_used')}, "

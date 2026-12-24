@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Path, Request, UploadFile
@@ -18,8 +19,10 @@ from sqlalchemy.orm import Session
 from src.api import (
     artwork,
     ask_jobs,
+    auth,
     changes,
     checks,
+    job_queue,
     live_jobs,
     medicine,
     pages,
@@ -63,7 +66,6 @@ from src.api.reviews import record_review
 from src.api.store import (
     create_product,
     current_product_version,
-    get_user,
     register_template,
 )
 
@@ -123,11 +125,8 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 def current_user(request: Request, session: Session = Depends(get_session)) -> User:
-    """The user named by the X-User-Id header (a stub, not security). 401 unknown_user otherwise."""
-    user_id = request.headers.get("X-User-Id")
-    if not user_id:
-        raise ApiError(401, "unknown_user", "The X-User-Id header is required.")
-    return get_user(session, user_id)
+    """Verified cookie identity by default; headers work only in explicit local demo mode."""
+    return auth.authenticated_user(request, session)
 
 
 def writer(user: User = Depends(current_user)) -> User:
@@ -252,7 +251,9 @@ async def upload_scan(
     scan = scans.add_scan(session, user.user_id, upload, stored, source, product_id)
     job = checks.new_job(session, "scan", None, user.user_id, result_url=f"/scans/{scan.scan_id}")
     scans.advance_scan(session, scan.scan_id, "queued", job_id=job.job_id)
-    background.add_task(scans.run_scan_job, request.app, job.job_id, scan.scan_id, user.user_id)
+    job_queue.dispatch(request.app, background, session, job.job_id, "scan",
+                       {"scan_id": scan.scan_id, "user_id": user.user_id},
+                       scans.run_scan_job, scan.scan_id, user.user_id)
     return JSONResponse(checks.job_json(job), status_code=202)
 
 
@@ -402,8 +403,10 @@ def generate_artwork(
     NEEDS_INPUT (never invents an identifier), layout failure. A new draft version is appended, never an edit.
     """
     plan = artwork.prepare(session, request.app.state.artwork_engine, user, change_id, body.label_id, body.test_data)
+    payload = {"plan": job_queue.encode_plan(plan)} if job_queue.mode() != "inline" else {}
     job = checks.new_job(session, "generate", None, user.user_id, result_url=f"/artworks/{plan.artwork_id}")
-    background.add_task(artwork.run_generate_job, request.app, job.job_id, plan)
+    job_queue.dispatch(request.app, background, session, job.job_id, "generate", payload,
+                       artwork.run_generate_job, plan)
     return JSONResponse(checks.job_json(job), status_code=202)
 
 
@@ -514,8 +517,11 @@ async def verify_print_route(
     upload, stored, verification_id = printverify.accept(session, user.user_id, version, condition, data)
     job = checks.new_job(session, "print_verify", version_id, user.user_id,
                          result_url=f"/print-verifications/{verification_id}")
-    background.add_task(printverify.run_verify_job, request.app, job.job_id, verification_id, version_id, user.user_id,
-                        stored, upload.mime, upload.sha256, condition)
+    payload = {"verification_id": verification_id, "version_id": version_id, "user_id": user.user_id,
+               "stored": stored, "mime": upload.mime, "sha256": upload.sha256, "condition": condition}
+    job_queue.dispatch(request.app, background, session, job.job_id, "print_verify", payload,
+                       printverify.run_verify_job, verification_id, version_id, user.user_id,
+                       stored, upload.mime, upload.sha256, condition)
     return JSONResponse(checks.job_json(job), status_code=202)
 
 
@@ -578,7 +584,9 @@ def _start_check(
         )
         return JSONResponse(checks.check_result_json(row), status_code=200)
     job = checks.new_job(session, checks.JOB_KINDS[kind], version_id, user.user_id)
-    background.add_task(checks.run_check_job, request.app, job.job_id, kind, version_id, user.user_id, settings)
+    job_queue.dispatch(request.app, background, session, job.job_id, "check",
+                       {"kind": kind, "version_id": version_id, "user_id": user.user_id, "settings": asdict(settings)},
+                       checks.run_check_job, kind, version_id, user.user_id, settings)
     return JSONResponse(checks.job_json(job), status_code=202)
 
 
@@ -605,6 +613,8 @@ def get_job(job_id: str, request: Request, session: Session = Depends(get_sessio
     """Current state of a job. Job ids that were never issued by this server fall back to the mock job (X-Mock)."""
     row = checks.latest_job(session, job_id)
     if row is not None:
+        if request.app.state.auth_settings.mode == "secure" and row.created_by not in ("anonymous", "public"):
+            current_user(request, session)
         result = ask_jobs.stored_result(session, job_id) if row.kind == "ask" and row.state == "done" else None
         return checks.job_json(row, result)
     if checks.REAL_JOB_ID.match(job_id):  # the form this server issues, so an unknown one really is unknown
@@ -654,8 +664,13 @@ def _ask_job(
     product_text: str | None = None,
 ) -> JSONResponse:
     """Start the optional AI answer (CR-21) as a 202 job. The job falls back to the extractive passages."""
-    job = checks.new_job(session, "ask", None, "anonymous")
-    background.add_task(ask_jobs.run_ask_job, request.app, job.job_id, question, module, product_id, product_text)
+    creator = current_user(request, session).user_id if (
+        module == "device" and request.app.state.auth_settings.mode == "secure"
+    ) else "anonymous"
+    job = checks.new_job(session, "ask", None, creator)
+    job_queue.dispatch(request.app, background, session, job.job_id, "ask",
+                       {"question": question, "module": module, "product_id": product_id, "product_text": product_text},
+                       ask_jobs.run_ask_job, question, module, product_id, product_text)
     return JSONResponse(checks.job_json(job), status_code=202)
 
 
@@ -740,7 +755,9 @@ async def public_scan(
     except BaseException:
         public_scans.release()
         raise
-    background.add_task(public_scans.run_job, request.app, job.job_id, row.scan_id)
+    with request.app.state.session_factory() as session:
+        job_queue.dispatch(request.app, background, session, job.job_id, "public_scan", {"scan_id": row.scan_id},
+                           public_scans.run_job, row.scan_id)
     return JSONResponse(body, status_code=202)
 
 
@@ -788,7 +805,9 @@ def fetch_live_label(
     except BaseException:
         live_jobs.release()
         raise
-    background.add_task(live_jobs.run_fetch_job, request.app, job.job_id, body.setid, body.version)
+    job_queue.dispatch(request.app, background, session, job.job_id, "live_fetch",
+                       {"setid": body.setid, "version": body.version},
+                       live_jobs.run_fetch_job, body.setid, body.version)
     return JSONResponse(payload, status_code=202)
 
 
@@ -820,6 +839,8 @@ def ask_professional(
     With a product_id (CR-29) passages of sections that do not apply to that product are dropped and each
     section shows once, in the passages shown and in what the model sees.
     """
+    if request.app.state.auth_settings.mode == "secure":
+        current_user(request, session)
     product_text = device_product_text(session, body.product_id)
     if _ask_mode(mode) == "ai":
         return _ask_job(request, background, session, body.question, "device", body.product_id, product_text)

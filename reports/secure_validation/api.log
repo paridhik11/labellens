@@ -1,0 +1,53 @@
+[PASS       ] 0 health                              0.0s  API up at http://127.0.0.1:8043, user Local Editor (editor)
+
+--- golden package ---
+[PASS       ] 1 register product and template       0.0s  product prd_be59f654, template test_device_v1 (100 x 60 mm)
+[PASS       ] 2 render golden package (local)       0.1s  golden_label.pdf, 2715 bytes, DRAFT marked test data
+[PASS       ] 3 upload and extract (real extractor)    4.1s  version lbv_53e2c3e0, 5 fields read, 2 unclear
+[PASS       ] 4 confirm extraction                  0.0s  confirmed 6 fields, 2 corrected by the user (model, lot)
+[PASS       ] 5 check (inspect)                     0.0s  1 findings, 3 need a human, retrieval e5b
+[PASS       ] 6 change request                      0.1s  change chg_0b74e283: lot -> LOT2
+[PASS       ] 7 assess impact                       0.0s  parser rules, 2 affected item(s), 0 with cited evidence
+[PASS       ] 8 confirm change                      0.0s  confirmed parse and 2 decision(s)
+[PASS       ] 9 generate artwork (real renderer)    1.0s  version lbv_2cc0652c, barcode REGENERATE, DRAFT mark True, sha 8cd280b402b6
+[PASS       ] 10 re-check generated artwork         9.1s  check chk_98536104 passed, 2 findings, 4 need a human
+[PASS       ] 11 approve (reviewer)                 0.0s  review rev_75abb4aa by a reviewer, status reviewed
+[PASS       ] 12 publish and open public page       0.0s  page pub_b9b00feb at http://127.0.0.1:8043/versions/lbv_2cc0652c (opened, 1486 bytes)
+[PASS       ] 13 export and verify hash             0.0s  PDF 2767 bytes, hash verified, status published, QR page yes
+
+--- synthetic photo ---
+[PASS       ] 14 generate synthetic photo (local)    0.5s  test_label_001_hard.png (5614 KB, condition hard), product prd_d10122cf
+[PASS       ] 15 photo: upload and extract         12.2s  version lbv_fb21e85e, 6 fields read, 0 unclear
+[PASS       ] 16 photo: confirm extraction          0.0s  confirmed 6 fields, 0 corrected by the user (none)
+[PASS       ] 17 photo: check (inspect)             0.0s  0 findings, 2 need a human, retrieval e5b
+
+--- public medicine mode ---
+[PASS       ] 18 match and extractive answer        0.4s  match Childrens Ibuprofen (matched, cosine 0.7812), extractive answer abstained with 3 passages, unknown name -> no_reference_match
+[PASS       ] 19 AI answer (optional job)           8.1s  model qwen2.5:3b-instruct-q4_K_M, model_used False, fallback model_unavailable, 0.371 s
+
+--- summary ---
+PASS         0 health
+PASS         1 register product and template
+PASS         2 render golden package (local)
+PASS         3 upload and extract (real extractor)
+PASS         4 confirm extraction
+PASS         5 check (inspect)
+PASS         6 change request
+PASS         7 assess impact
+PASS         8 confirm change
+PASS         9 generate artwork (real renderer)
+PASS         10 re-check generated artwork
+PASS         11 approve (reviewer)
+PASS         12 publish and open public page
+PASS         13 export and verify hash
+PASS         14 generate synthetic photo (local)
+PASS         15 photo: upload and extract
+PASS         16 photo: confirm extraction
+PASS         17 photo: check (inspect)
+PASS         18 match and extractive answer
+PASS         19 AI answer (optional job)
+
+20 passed, 0 used fallback data, 0 failed
+stages answered from mock JSON: none
+stages that used seeded data instead of the real result: none
+strict verification: PASS (all stages real)

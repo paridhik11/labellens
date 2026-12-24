@@ -1,0 +1,864 @@
+{
+  "split": "validation",
+  "protocol_sha256": "ce84521f69d5e0e80eab71d1dfdd6e94555fe4075def888105b4d00adf647434",
+  "scope": "two synthetic labels per split, one template family, correlated orientation variants; no real-phone accuracy claim",
+  "metric": "expected field-line recall; extra false OCR lines are not penalized",
+  "totals": {
+    "clean": {
+      "images": 6,
+      "expected_field_lines": 36,
+      "baseline": 4,
+      "candidate": 12
+    },
+    "scan": {
+      "images": 6,
+      "expected_field_lines": 36,
+      "baseline": 2,
+      "candidate": 6
+    },
+    "photo": {
+      "images": 6,
+      "expected_field_lines": 36,
+      "baseline": 10,
+      "candidate": 30
+    }
+  },
+  "rows": [
+    {
+      "seed": 931,
+      "condition": "clean",
+      "orientation": 1,
+      "sha256": "ae313af88d357b462f81bf762d926f7e462e52d730cec07f621ab344ce0d866e",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.6168
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.347
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "clean",
+      "orientation": 2,
+      "sha256": "db04994d0f2406267a665973418d41f037369988f0850de941542ee58cf5ef99",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TAARO|ATAOT23T",
+          "eitoetnem 9lgmex",
+          "o9x",
+          "ET",
+          "O0TOJTT:TO"
+        ],
+        "seconds": 0.3778
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.347
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "clean",
+      "orientation": 6,
+      "sha256": "552a31dff5fc6b23a6840b6171de8810a463670d5d186ecc3fcf19b80ee06193",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "?",
+          "n ",
+          "AA",
+          "L11",
+          "  g",
+          "T",
+          "7"
+        ],
+        "seconds": 0.4295
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3482
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "scan",
+      "orientation": 1,
+      "sha256": "3b49ee9a5b5e70beb2b4a4863ee5f9ebc6be51026536e892196f0d0891cda51f",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3938
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3359
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "scan",
+      "orientation": 2,
+      "sha256": "e901e1b35d2328f54d22690fbcbb5ad642a68df3a0b8e89aec91367b7addec9c",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TAARO|ATAOTET",
+          "tetnelx",
+          "d",
+          "T",
+          "OTOJTNT:TOT",
+          "1"
+        ],
+        "seconds": 0.3993
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3357
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "scan",
+      "orientation": 6,
+      "sha256": "bd1799575727dcd8fd5cff8c163c65ca9a542c8fb78e84b9c283120ec61bcd79",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "X",
+          "A",
+          "10",
+          "  m",
+          "1"
+        ],
+        "seconds": 0.4519
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR931",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M931",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3381
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "photo",
+      "orientation": 1,
+      "sha256": "b2fa676b83dff8b7aa595bcccc210d87b5cb1be74546e14eeea513164022d7c3",
+      "baseline": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u533a",
+          "Y"
+        ],
+        "seconds": 1.0688
+      },
+      "candidate": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u533a",
+          "Y"
+        ],
+        "seconds": 0.7733
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "photo",
+      "orientation": 2,
+      "sha256": "28824a8e6c31696229ed08ee527fd0107236c720d235fce893d5783cf855aab2",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TAAAO | ATAO T23T",
+          "O T",
+          "191utostunsM 9lqmex3",
+          "beog 9lqmsx3 8",
+          "T",
+          "TTTO",
+          "1-1-50 :93",
+          "\u533a"
+        ],
+        "seconds": 0.829
+      },
+      "candidate": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u533a",
+          "M"
+        ],
+        "seconds": 0.7813
+      }
+    },
+    {
+      "seed": 931,
+      "condition": "photo",
+      "orientation": 6,
+      "sha256": "e06f75bb4a3b4b2b36670fa4f75eee0117b6fc0294bd1369122f560960b02961",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "\u533a\u9762",
+          "\u5b9d",
+          "Sn i",
+          "AA",
+          "1",
+          "1T",
+          "2-21"
+        ],
+        "seconds": 0.8293
+      },
+      "candidate": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 931",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M931",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u533a",
+          "M"
+        ],
+        "seconds": 0.7651
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "clean",
+      "orientation": 1,
+      "sha256": "2a4ca1804313cb39f91f6f06e43cb49bd595fcdd3bb7a46cb1daf28bcbf954f8",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3534
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3469
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "clean",
+      "orientation": 2,
+      "sha256": "c408245000d51b55720e102b990852a6ce0e29106cf8c24e578d17a2e748bdb6",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TAARO|ATAOT23T",
+          "O",
+          "eitoetunem elqmex3",
+          "beog 9lqmex 8",
+          "ES",
+          "OTOJTT:TO"
+        ],
+        "seconds": 0.4262
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3481
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "clean",
+      "orientation": 6,
+      "sha256": "2310f26be1b9981ac48130c71bc887bfdb6c6a1d253061b173c60a4222bd8db9",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "?",
+          "n ",
+          "AA",
+          "L1T110",
+          "7",
+          "  g",
+          "7"
+        ],
+        "seconds": 0.4112
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3503
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "scan",
+      "orientation": 1,
+      "sha256": "a4fffcad45e1ce3d614418da52ea2337b413663abe4a5ce92f927957a8576526",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3995
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3396
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "scan",
+      "orientation": 2,
+      "sha256": "2bf44d0349751e70f9fdc086288fdddddf7c6b1adcf1ab1e90895e6bcb0d7b20",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TAARO|ATAOTE3T",
+          "telx",
+          "xd",
+          "S",
+          "TITT:TT"
+        ],
+        "seconds": 0.3525
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3359
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "scan",
+      "orientation": 6,
+      "sha256": "eee46df83c668d6990a9d2270c772293c9df96da12195a672de6faaa76bc5411",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "S ",
+          "1T101",
+          "7",
+          "  g",
+          "1"
+        ],
+        "seconds": 0.375
+      },
+      "candidate": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": true,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TESTDATA|DRAFT",
+          "TESTSENSOR932",
+          "Example Manufacturer",
+          "123ExampleRoad",
+          "REF:TEST-M932",
+          "LOT:TESTLOT001",
+          "EXP:2027-12-31"
+        ],
+        "seconds": 0.3371
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "photo",
+      "orientation": 1,
+      "sha256": "ceb676974bf1fc0d2c30f147c9b43cf91ca023330e124aba047824eb335b8d7d",
+      "baseline": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u57a6",
+          "\u533a"
+        ],
+        "seconds": 0.8602
+      },
+      "candidate": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u57a6",
+          "\u533a"
+        ],
+        "seconds": 0.7683
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "photo",
+      "orientation": 2,
+      "sha256": "06341c1ed60e428fbc54aa3a674f78750fcbad0b329a9460af8403372e8d4bee",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "TAARO | ATAO T23T",
+          "O ",
+          "191utostuneM 9lqmex3",
+          "beo 9lqmex ",
+          "-TTS",
+          "[OTOITT:TO",
+          "1-15-10 :953",
+          "X"
+        ],
+        "seconds": 0.7568
+      },
+      "candidate": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u57a6",
+          "\u533a"
+        ],
+        "seconds": 0.8195
+      }
+    },
+    {
+      "seed": 932,
+      "condition": "photo",
+      "orientation": 6,
+      "sha256": "764543188b24e3d4abffe98cf5d763dbc8657c347bad95a13fc53969f4d20530",
+      "baseline": {
+        "correct": {
+          "product_name": false,
+          "manufacturer": false,
+          "manufacturer_address": false,
+          "model": false,
+          "lot": false,
+          "expiry": false
+        },
+        "lines": [
+          "\u5188\u96e8",
+          "AAE",
+          "Sannue idi",
+          "1110",
+          "  g",
+          "7",
+          "2-1"
+        ],
+        "seconds": 0.7963
+      },
+      "candidate": {
+        "correct": {
+          "product_name": true,
+          "manufacturer": true,
+          "manufacturer_address": true,
+          "model": false,
+          "lot": true,
+          "expiry": true
+        },
+        "lines": [
+          "TEST DATA| DRAFT",
+          "TEST SENSOR 932",
+          "Example Manufacturer",
+          "123 Example Road",
+          "REF:TEST-M932",
+          "LOT: TESTLOT001",
+          "EXP: 2027-12-31",
+          "\u57a6",
+          "\u533a"
+        ],
+        "seconds": 0.8233
+      }
+    }
+  ]
+}

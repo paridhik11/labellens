@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
+from src.cv.image_io import oriented_rgb
 from src.ndc.codes import barcode_ndcs
 
 MAX_SIDES = (2400, 1200)  # the photo is read at these long-side sizes (never enlarged), then the original
@@ -24,7 +25,7 @@ def read_payloads(path: Path) -> list[dict[str, Any]]:
     fmt = zxingcpp.BarcodeFormat
     formats = [fmt.UPCA, fmt.EAN13, fmt.DataMatrix, fmt.Code128, fmt.QRCode]
     with Image.open(path) as photo:
-        gray = np.asarray(photo.convert("L"))
+        gray = np.asarray(oriented_rgb(photo).convert("L"))
     found: dict[str, dict[str, Any]] = {}
     sizes = [None] + [s for s in MAX_SIDES if s < max(gray.shape)]
     for side in sizes:

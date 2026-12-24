@@ -1,0 +1,5 @@
+PASS real photo scan proposes Aspirin
+PASS reference information stays hidden before confirmation
+PASS explicit confirmation displays the reference label
+PASS warnings show cited label passages, with no page errors or mock responses
+4 checks, 0 FAIL

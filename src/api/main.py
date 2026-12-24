@@ -1,7 +1,7 @@
 """FastAPI entry point.
 
-Real endpoints (routes.py) use SQLite. Every other operation of docs/contracts/openapi.yaml serves its mock JSON
-with the header `X-Mock: true` (mock_server.py). Run with `uvicorn src.api.main:app`.
+The endpoints in routes.py use SQLite. Contract mock responses, when requested by demo paths, carry
+the header `X-Mock: true` (mock_server.py). Run with `uvicorn src.api.main:app`.
 
 Environment: LABELLENS_DB_URL (default sqlite:///data/api/labellens.db), LABELLENS_SEED=0 to skip the demo seed.
 """
@@ -16,6 +16,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from src.api import auth, job_queue
+from src.api.body_limit import FORM_OVERHEAD as FORM_OVERHEAD
+from src.api.body_limit import UploadBodyLimitMiddleware
 from src.api.db import init_db, make_engine, make_session_factory
 from src.api.engine import RealEngine
 from src.api.errors import ApiError
@@ -28,11 +31,9 @@ from src.api.quality import DEFAULT as QUALITY_THRESHOLDS
 from src.api.quality import assess_photo
 from src.api.routes import router
 from src.api.seed import seed_demo
-from src.api.uploads import MAX_BYTES
 from src.checker.settings import CheckerSettings, RetrievalSettings
+from src.common.config import AuthSettings
 from src.rag.service import RagService, frozen_threshold
-
-FORM_OVERHEAD = 64 * 1024  # room for the multipart boundaries and the small text fields around the file
 
 
 def create_app(db_url: str | None = None, seed: bool | None = None) -> FastAPI:
@@ -44,6 +45,11 @@ def create_app(db_url: str | None = None, seed: bool | None = None) -> FastAPI:
         init_db(engine)
         app.state.engine = engine
         app.state.session_factory = make_session_factory(engine)
+        app.state.auth_settings = AuthSettings.from_env()
+        if app.state.auth_settings.mode == "secure":
+            import secrets
+
+            app.state.dummy_password_hash = auth.PASSWORDS.hash(secrets.token_urlsafe(32))
         app.state.extractor = extract_with_cv  # tests replace it with a stub
         app.state.artwork_engine = RealEngine()  # Parth's renderer, imported on first use; tests replace it
         app.state.quality_gate = lambda path: assess_photo(path, QUALITY_THRESHOLDS)  # tests replace it
@@ -62,20 +68,22 @@ def create_app(db_url: str | None = None, seed: bool | None = None) -> FastAPI:
         if seed if seed is not None else os.environ.get("LABELLENS_SEED", "1") != "0":
             with app.state.session_factory() as session:
                 seed_demo(session)
-        yield
-        engine.dispose()
+        process = None
+        if job_queue.mode() == "durable":
+            from src.api.worker import WorkerSupervisor
+
+            process = WorkerSupervisor(str(engine.url))
+        app.state.worker = process
+        try:
+            yield
+        finally:
+            if process is not None:
+                process.close()
+            engine.dispose()
 
     app = FastAPI(title="LabelLens API", version="0.1.0", lifespan=lifespan)
 
-    @app.middleware("http")
-    async def refuse_oversize_upload(request: Request, call_next):  # noqa: ANN001, ANN202
-        """Answer a too-large POST /scans from its Content-Length before the body is parsed or stored."""
-        if request.method == "POST" and request.url.path in ("/scans", "/public/scans"):
-            declared = request.headers.get("content-length", "")
-            if declared.isdigit() and int(declared) > MAX_BYTES + FORM_OVERHEAD:
-                error = ApiError(422, "file_too_large", f"The upload is larger than {MAX_BYTES // (1024 * 1024)} MB.")
-                return JSONResponse(error.body(), status_code=422)
-        return await call_next(request)
+    app.add_middleware(UploadBodyLimitMiddleware)
 
     @app.exception_handler(ApiError)
     async def api_error_handler(_: Request, exc: ApiError) -> JSONResponse:
@@ -92,6 +100,7 @@ def create_app(db_url: str | None = None, seed: bool | None = None) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(router)
+    app.include_router(auth.router)
     register_mocks(app)
     return app
 

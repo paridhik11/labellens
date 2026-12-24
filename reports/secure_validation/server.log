@@ -1,0 +1,45 @@
+W1224 01:38:06.010000 10028 site-packages/torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/BAAI/bge-large-en-v1.5: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'BAAI/bge-large-en-v1.5'.
+python 3.12.16 in /Users/parthagarwal/Projects/labelens/.venv312
+  ok      Tesseract found (/opt/homebrew/bin/tesseract): the public photo scan can read text
+  ok      real extractor (opencv, zxing-cpp, rapidocr)
+  ok      label renderer (reportlab, zxing-cpp)
+  ok      PDF pages (pypdfium2)
+  ok      retrieval models (sentence-transformers)
+  note    Ollama is not running: the AI answer falls back to the extractive passages
+models: BAAI/bge-large-en-v1.5 is cached
+models: BAAI/bge-small-en-v1.5 is cached
+models: cross-encoder/ms-marco-MiniLM-L-6-v2 is cached
+shared store: /Users/parthagarwal/Projects/labelens/data/cache/indexes
+required 8 files, missing 0
+building the medicine reference indexes (small) ...
+
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 391/391 [00:00<00:00, 15059.44it/s]
+[DenseRetriever] Loading cached embeddings from data/processed/dense_cache_BAAI_bge-large-en-v1.5_de490422ee2fe6d9.npy
+[DenseRetriever] Loading cached embeddings from data/processed/dense_cache_BAAI_bge-large-en-v1.5_e51b580cf055d29a.npy
+all indexes present
+indexes: all present (3 s)
+[DenseRetriever] Loading cached embeddings from data/processed/dense_cache_BAAI_bge-large-en-v1.5_d35fe47017e9e95c.npy
+[DenseRetriever] Loading cached embeddings from data/processed/dense_cache_BAAI_bge-large-en-v1.5_5e218ac32d9c5db5.npy
+checker retrieval: E5b loaded in 0.1 s, one retrieval 0.09 s
+
+================================================================
+LabelLens demo   http://127.0.0.1:8043
+  API docs                http://127.0.0.1:8043/docs
+  public medicine page    http://127.0.0.1:8043/public/medicine
+  UI                      http://127.0.0.1:8043/ui/
+  checker retrieval       e5b
+  authentication          password login; provision accounts with python -m src.api.auth_cli
+  check everything        python scripts/demo_e2e.py --base http://127.0.0.1:8043
+================================================================
+
+[DenseRetriever] Loading cached embeddings from data/processed/dense_cache_BAAI_bge-large-en-v1.5_de490422ee2fe6d9.npy
+warm-up: medicine match 200 in 0.2 s
+Could not reach the Hub (Cannot reach https://huggingface.co/api/models/cross-encoder/ms-marco-MiniLM-L-6-v2: offline mode is enabled. To disable it, please unset the `HF_HUB_OFFLINE` environment variable.). Using cached commit hash for 'cross-encoder/ms-marco-MiniLM-L-6-v2'.
+[DenseRetriever] Loading cached embeddings from data/processed/dense_cache_BAAI_bge-large-en-v1.5_e51b580cf055d29a.npy
+
+Loading weights:   0%|          | 0/105 [00:00<?, ?it/s]
+Loading weights: 100%|██████████| 105/105 [00:00<00:00, 11946.67it/s]
+warm-up: public answer 200 in 0.3 s
+warm-up: AI model: Ollama is not running, nothing to warm

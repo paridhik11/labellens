@@ -247,6 +247,32 @@ def test_approve_over_http_and_status_follows(client):
     assert client.get("/label-versions/lbv_missing/reviews", headers=h(EDITOR)).status_code == 404
 
 
+@pytest.mark.parametrize("kind", ["uploaded", "generated"])
+@pytest.mark.parametrize("change_id", [None, CHANGE_ID], ids=["without-change", "with-other-authors-change"])
+def test_version_creator_cannot_approve_but_independent_reviewer_can(
+    client: TestClient, kind: str, change_id: str | None,
+) -> None:
+    """Creator separation applies to every label, including admin uploads without a change request."""
+    with client.app.state.session_factory() as session:
+        version = add_label_version(
+            session, ADMIN, PRODUCT_ID, "files/creator-test.pdf", kind=kind,
+            artifact_sha256="a" * 64, change_id=change_id,
+        )
+        check = add_check_result(
+            session, "self_check" if kind == "generated" else "inspection", [],
+            version_id=version.version_id, artifact_sha256="a" * 64,
+        )
+        version_id, check_id = version.version_id, check.check_id
+    url = f"/label-versions/{version_id}/reviews"
+    body = {"decision": "approve", "artifact_sha256": "a" * 64, "check_id": check_id}
+    refused = client.post(url, json=body, headers=h(ADMIN))
+    assert (refused.status_code, error_code(refused)) == (403, "self_approval_forbidden")
+    assert client.get(url, headers=h(ADMIN)).json()["items"] == []
+    accepted = client.post(url, json=body, headers=h(REVIEWER))
+    assert accepted.status_code == 201, accepted.text
+    assert accepted.json()["user_id"] == REVIEWER
+
+
 def test_review_error_codes_over_http(client):
     url = f"/label-versions/{L3}/reviews"
     cases = [

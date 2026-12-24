@@ -1,6 +1,7 @@
 """final_polish: static and node checks on the public and professional pages (no browser, no server)."""
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -65,10 +66,66 @@ def test_photo_lookup_never_auto_confirms() -> None:
 
 def test_pro_finding_cards_replace_field_buttons() -> None:
     assert "Evidence for this field" not in PRO and "'field-evidence'" not in PRO
-    assert "findingCardsHtml(v, false)" in PRO and "findingCardsHtml(v, true)" in PRO
+    assert "consolidatedCheckHtml(v, c)" in PRO and "findingCardsHtml(v, true)" in PRO
     assert "'download-report'" in PRO and "function findingsReport" in PRO
     assert re.search(r"raw retrieval, unfiltered", PRO)
     assert "A.ask(q, productId())" in PRO
+
+
+@node
+@pytest.mark.parametrize(
+    ("outcome", "severity", "status"),
+    [("fail", "critical", "critical"), ("needs_human", "review", "review"),
+     ("pass", None, "passed"), ("not_checked", None, "notchecked")],
+)
+def test_pro_check_and_review_render_real_findings(
+    outcome: str, severity: str | None, status: str,
+) -> None:
+    """Execute the page renderers to check field states, escaping and independent read-only review."""
+    fixture = {
+        "record": {"name": "<script>unsafe</script>", "version": 1, "extra": {}},
+        "version": {"version_id": "test-version", "artwork_version": 1},
+        "check": {
+            "check_id": "test-check", "kind": "inspection", "passed": severity != "critical",
+            "critical_count": int(severity == "critical"), "review_count": int(severity == "review"),
+            "info_count": 0, "coverage": [{"rule_id": "P-NAME", "outcome": outcome}],
+            "findings": [] if severity is None else [{
+                "rule_id": "P-NAME", "field": "name", "kind": "field_mismatch", "severity": severity,
+                "message": "<img src=x onerror=alert(1)>", "observed": "Read name", "expected": "Expected name",
+            }],
+        },
+    }
+    hook = """
+  const fixture = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+  S.product = {record: fixture.record};
+  S.checks[fixture.version.version_id] = fixture.check;
+  console.log(JSON.stringify({
+    check: consolidatedCheckHtml(fixture.version, fixture.check),
+    review: findingCardsHtml(fixture.version, true)
+  }));
+"""
+    assert PRO.count("\n  start();") == 1
+    script = (
+        "global.window = {ProApi: {}, addEventListener() {}}; "
+        "global.document = {addEventListener() {}};\n" + PRO.replace("\n  start();", hook)
+    )
+    result = subprocess.run(
+        ["node", "-e", script], input=json.dumps(fixture), capture_output=True, text=True, check=True, timeout=30,
+    )
+    rendered = json.loads(result.stdout)
+    assert re.search(rf'data-field="name"[^>]*data-status="{status}"', rendered["check"])
+    assert rendered["check"].count('data-testid="finding-card"') == 7
+    assert 'data-testid="advanced-details"' in rendered["check"]
+    for page in rendered.values():
+        assert "&lt;script&gt;unsafe&lt;/script&gt;" in page and "<script>unsafe</script>" not in page
+        assert "cards-run-check" not in page
+        if severity:
+            assert "&lt;img src=x onerror=alert(1)&gt;" in page
+            assert "Read name" in page and "Expected name" in page
+    if severity == "critical":
+        assert "cannot be approved until it is fixed" in rendered["check"]
+    else:
+        assert "This does not mean the label meets the regulations" in rendered["check"]
 
 
 def test_no_em_dash_in_changed_ui_files() -> None:

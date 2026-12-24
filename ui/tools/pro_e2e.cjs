@@ -73,7 +73,33 @@ async function noError(page, id) {
 }
 const text = (page, sel) => page.$eval(sel, (e) => e.innerText);
 async function fill(page, testid, value) { await page.fill(`[data-testid="${testid}"]`, value); }
+/** Sign in through the real form; secrets come from environment variables, never a fixture password. */
+async function ensureLogin(page, role = 'editor') {
+  const response = await page.request.get(`${BASE}/auth/session`);
+  const session = await response.json();
+  if (session.mode === 'demo') return false;
+  if (session.authenticated && session.user.role === role) return true;
+  const stage = await page.$eval('[aria-current="step"]', e => e.dataset.stage).catch(() => null);
+  if (session.authenticated) {
+    const out = await page.request.post(`${BASE}/auth/logout`, { headers: { 'X-CSRF-Token': session.csrf_token } });
+    if (!out.ok()) throw new Error('Could not revoke the previous workflow session');
+    await page.reload();
+  }
+  const prefix = `LABELLENS_${role.toUpperCase()}`;
+  const user = process.env[`${prefix}_USER`], password = process.env[`${prefix}_PASSWORD`];
+  if (!user || !password) throw new Error(`Configure ${role} workflow credentials in the environment`);
+  await page.waitForSelector('[data-testid="auth-dialog"]');
+  await page.fill('[data-testid="auth-user"]', user);
+  await page.fill('[data-testid="auth-password"]', password);
+  await page.click('[data-testid="auth-submit"]');
+  await page.waitForSelector('[data-testid="auth-dialog"]', { state: 'detached', timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('proLiveText').textContent === 'LIVE API');
+  await idle(page);
+  if (stage && stage !== 'products') { await page.click(`[data-testid="step-${stage}"]`); await idle(page); }
+  return true;
+}
 async function setRole(page, role) {
+  if (await ensureLogin(page, role)) return;
   await page.click(`[data-testid="role-${role}"]`);
   await page.waitForTimeout(150);
   await idle(page);
@@ -164,6 +190,7 @@ async function main() {
   // ------------------------------------------------------------ run A: sample Golden Pump, full workflow
   await step(page, 'open Products, LIVE API indicator', '01_products', async () => {
     await page.goto(URL);
+    await ensureLogin(page);
     await page.waitForFunction(() => document.getElementById('proLiveText').textContent === 'LIVE API', null, { timeout: 15000 });
     await idle(page);
     await noError(page, 'products');
@@ -415,15 +442,17 @@ async function main() {
     const cards = await page.$$eval('[data-testid="finding-card"]', (x) => x.map((c) => ({
       field: c.dataset.field, outcome: c.dataset.outcome, result: c.querySelector('[data-testid="card-result"]').innerText.trim(),
       value: c.querySelector('[data-testid="card-value"]').innerText.trim(), rules: c.querySelector('[data-testid="card-rules"]').innerText,
-      used: (c.querySelector('[data-testid="card-search-used"]') || { innerText: '' }).innerText,
-      top: [...c.querySelectorAll('[data-testid="passage"] .ptitle strong')].map((e) => e.textContent.trim()), // textContent: passages in a closed details have no innerText
+      used: (c.querySelector('[data-testid="card-search-used"]') || { textContent: '' }).textContent.trim(),
+      cited: c.querySelectorAll('[data-testid="citation"]').length,
+      // Read both a finding's attached citation and the field's fallback search passages, including closed details.
+      top: [...c.querySelectorAll('[data-testid="passage"] .ptitle strong, [data-testid="citation"] > div > strong')].map((e) => e.textContent.trim()),
       more: !!c.querySelector('[data-testid="card-more"]'), noPassage: !!c.querySelector('[data-testid="card-no-passage"]'),
       clamped: !!c.querySelector('.q.clamp2'),
     })));
     if (cards.length !== 7) throw new Error('expected 7 cards, got ' + cards.length);
     for (const c of cards) {
       if (!/^Rules?: [A-Z]-/.test(c.rules)) throw new Error(`${c.field}: no rule id (${c.rules})`);
-      if (!c.used) throw new Error(`${c.field}: no "Search used" or "Cited by rule" line`);
+      if (!c.used && !c.cited) throw new Error(`${c.field}: no search description or attached rule citation`);
       if (!c.top.length && !c.noPassage) throw new Error(`${c.field}: neither a passage nor a no-passage notice`);
       if (c.top.some((x) => /801\.435/.test(x))) throw new Error(`${c.field}: 801.435 shown for Golden Pump`);
       if (new Set(c.top).size !== c.top.length) throw new Error(`${c.field}: a section twice`);
@@ -605,7 +634,7 @@ async function main() {
     const c = await b.newContext({ viewport: { width: 1280, height: 900 } });
     const p = await c.newPage();
     await step(p, 'camera denied: clear message, upload still works', '23_camera_denied', async () => {
-      await p.goto(URL); await idle(p);
+      await p.goto(URL); await ensureLogin(p); await idle(p);
       await p.click('[data-testid="step-add"]');
       await p.click('[data-testid="btn-cam-start"]');
       await p.waitForSelector('[data-testid="camera-msg"]', { timeout: 15000 });
@@ -621,7 +650,7 @@ async function main() {
     const c = await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ['camera'] });
     const p = await c.newPage();
     await step(p, 'camera with a fake device: capture and read', '24_camera_fake_device', async () => {
-      await p.goto(URL); await idle(p);
+      await p.goto(URL); await ensureLogin(p); await idle(p);
       await p.click('[data-testid="step-add"]');
       await p.click('[data-testid="btn-cam-start"]');
       await p.waitForSelector('[data-testid="camera-panel"]', { timeout: 15000 });
@@ -642,7 +671,7 @@ async function stoppedOnly() {
   const b = await launch({ headless: HEADLESS });
   const p = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   // The page is loaded while the server runs; then the server is stopped for real (by hand or another shell).
-  await p.goto(URL); await idle(p);
+  await p.goto(URL); await ensureLogin(p); await idle(p);
   console.log('Page loaded. Stop the server now (waiting up to 180 s) ...');
   const end = Date.now() + 180000;
   let down = false;

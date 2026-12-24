@@ -42,20 +42,23 @@
   /** One request. Network failure and X-Mock answers throw. */
   async function call(method, path, opts) {
     const o = opts || {};
-    const headers = {};
-    if (!o.noUser) headers['X-User-Id'] = currentUser;
+    const auth = window.LabelLensAuth;
+    const session = auth ? await auth.ready() : null;
+    const headers = auth ? auth.headers() : {};
+    if (!o.noUser && (!session || session.mode === 'demo')) headers['X-User-Id'] = currentUser;
     let body;
     if (o.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(o.json); }
     else if (o.form) body = o.form;
     let res;
     try {
-      res = await fetch(BASE + path, { method, headers, body, cache: 'no-store' });
+      res = await fetch(BASE + path, { method, headers, body, cache: 'no-store', credentials: 'same-origin' });
     } catch (e) {
       throw new ApiError(`Cannot reach the LabelLens API at ${BASE} (${e.message}). Check that scripts/run_demo.py is running, then press Retry.`, { network: true });
     }
     if (res.headers.get('X-Mock') === 'true') {
       throw new ApiError(`${method} ${path.split('?')[0]}: the server answered from a mock (X-Mock). This page never shows mock data.`, { status: res.status, code: 'mock' });
     }
+    if (res.status === 401 && auth && session.mode === 'secure') auth.expired();
     const type = res.headers.get('Content-Type') || '';
     let data = null;
     if (o.raw && res.ok) data = await res.blob();

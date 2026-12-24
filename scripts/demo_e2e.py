@@ -1,7 +1,7 @@
 """End-to-end demo check against a RUNNING LabelLens API (Step 25).
 
     python scripts/run_demo.py            # terminal 1: starts the API
-    python scripts/demo_e2e.py            # terminal 2: golden package, synthetic photo, public medicine mode
+    python scripts/demo_e2e.py --strict   # terminal 2: verify real results without mocks or seed fallbacks
 
 Stages for the golden package: register product and template, render the golden PDF, upload, extract, confirm,
 check, change, assess, confirm change, generate, re-check, approve, publish, export. Then the same upload, extract,
@@ -11,6 +11,7 @@ and the public medicine answers (extractive, then the optional AI answer).
 Each stage prints PASS, PASS (mock), FALLBACK or FAIL. FALLBACK means the real stage failed and the seeded demo data
 was used so the demo can go on; PASS (mock) means the server answered from mock JSON (header X-Mock). The summary at
 the end lists both, so nothing is hidden. Exit code 0 when no stage ended FAIL.
+With --strict, mocks and seeded-data fallbacks also produce exit code 1.
 """
 from __future__ import annotations
 
@@ -24,11 +25,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import demo_flow as f  # noqa: E402
 
 
+def verification_exit_code(stages: list[f.Stage], mocks: list[str], strict: bool) -> int:
+    """Fail real-workflow verification on any failed stage, or on substitute data in strict mode."""
+    if any(stage.status == "FAIL" for stage in stages):
+        return 1
+    if strict and (not stages or bool(mocks) or any(stage.status != "PASS" for stage in stages)):
+        return 1
+    return 0
+
+
 def main() -> int:
     """Run every stage and print the summary."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", default="http://127.0.0.1:8000")
     ap.add_argument("--skip-ai", action="store_true", help="skip the optional AI answer (it can take a minute)")
+    ap.add_argument(
+        "--strict", action="store_true", help="fail if any stage uses mock responses or seeded fallback data",
+    )
     args = ap.parse_args()
     api = f.Api(args.base)
     r = f.Runner(api)
@@ -52,7 +65,6 @@ def main() -> int:
     print("\n--- golden package ---")
     golden_pdf = work / "golden_label.pdf"
     r.stage("1 register product and template", lambda: f.register_golden(r, f"Golden Pump (e2e {stamp})"))
-    pid = r.ctx.get("product_id")
     def render() -> str:
         path = f.render_golden_pdf(golden_pdf)
         return f"{path.name}, {path.stat().st_size} bytes, DRAFT marked test data"
@@ -90,8 +102,10 @@ def main() -> int:
     r.stage("10 re-check generated artwork", recheck, fallback=lambda: f.seeded_check_fallback(r))
     r.stage("11 approve (reviewer)", lambda: f.approve(r), fallback=lambda: f.seeded_approve(r))
     r.stage("12 publish and open public page", lambda: f.publish(r))
-    r.stage("13 export and verify hash", lambda: f.export(r),
-            fallback=lambda: "the seeded draft has no stored files (only generated artwork exports), nothing to download")
+    r.stage(
+        "13 export and verify hash", lambda: f.export(r),
+        fallback=lambda: "the seeded draft has no stored files (only generated artwork exports), nothing to download",
+    )
 
     print("\n--- synthetic photo ---")
     photo_ok = r.stage("14 generate synthetic photo (local)", lambda: _photo(r, work))
@@ -115,10 +129,14 @@ def main() -> int:
         print(f"{s.status:<12} {s.name}")
     failed = [s for s in r.stages if s.status == "FAIL"]
     fallbacks = [s for s in r.stages if s.status == "FALLBACK"]
-    print(f"\n{len(r.stages) - len(failed) - len(fallbacks)} passed, {len(fallbacks)} used fallback data, {len(failed)} failed")
+    passed_count = len(r.stages) - len(failed) - len(fallbacks)
+    print(f"\n{passed_count} passed, {len(fallbacks)} used fallback data, {len(failed)} failed")
     print("stages answered from mock JSON:", ", ".join(sorted(set(api.mocks))) or "none")
     print("stages that used seeded data instead of the real result:", ", ".join(s.name for s in fallbacks) or "none")
-    return 1 if failed else 0
+    code = verification_exit_code(r.stages, api.mocks, args.strict)
+    if args.strict:
+        print("strict verification:", "PASS (all stages real)" if code == 0 else "FAIL (see stage results above)")
+    return code
 
 
 def _photo(r: f.Runner, work: Path) -> str:

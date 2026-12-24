@@ -1,0 +1,4 @@
+Health: {'status': 'ok'}
+Authentication: {'mode': 'secure', 'authenticated': False}
+Identity header without login: 401
+Login operation: loginSession

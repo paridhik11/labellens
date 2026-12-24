@@ -25,10 +25,11 @@ def read_all_lines(path: Path, max_side: int, budget_s: float, search_side: int 
     from PIL import Image
 
     from src.cv.budget import Deadline
+    from src.cv.image_io import oriented_rgb
     from src.cv.photo_cv2 import read_cv2
 
     with Image.open(path) as photo:
-        photo = photo.convert("RGB")
+        photo = oriented_rgb(photo)
         if max(photo.size) > max_side:
             scale = max_side / max(photo.size)
             photo = photo.resize((round(photo.width * scale), round(photo.height * scale)), Image.LANCZOS)

@@ -17,7 +17,10 @@
 
   /** One request. Returns {status, body, mock}. Network failure throws. */
   async function request(method, path, opts = {}) {
-    const headers = Object.assign({ 'X-User-Id': D().CONFIG.currentUserHeader }, opts.headers || {});
+    const auth = window.LabelLensAuth;
+    const session = auth ? await auth.ready() : null;
+    const identity = session && session.mode === 'secure' ? auth.headers() : { 'X-User-Id': D().CONFIG.currentUserHeader };
+    const headers = Object.assign(identity, opts.headers || {});
     let body;
     if (opts.json !== undefined) {
       headers['Content-Type'] = 'application/json';
@@ -25,7 +28,8 @@
     } else if (opts.form) {
       body = opts.form; // browser sets the multipart boundary
     }
-    const res = await fetch(base() + path, { method, headers, body });
+    const res = await fetch(base() + path, { method, headers, body, credentials: 'same-origin' });
+    if (res.status === 401 && auth && session.mode === 'secure') auth.expired();
     const mock = res.headers.get('X-Mock') === 'true';
     // Actions (not reads or job polls) say where the data on screen now comes from.
     if (method !== 'GET') D().setDataSource(mock ? 'x-mock' : 'api', `${method} ${path.split('?')[0]}`);

@@ -39,8 +39,9 @@ PRODUCT_RECORD_FIELDS = (
 
 
 def new_id(prefix: str) -> str:
-    """Return an opaque id with a readable prefix, for example `prd_3f9a1c2e`."""
-    return f"{prefix}_{uuid.uuid4().hex[:8]}"
+    """Use full random UUIDs for anonymous job/scan tickets; keep existing product/version ID formats."""
+    value = uuid.uuid4().hex
+    return f"{prefix}_{value if prefix in ('job', 'pscn') else value[:8]}"
 
 
 def get_user(session: Session, user_id: str) -> User:

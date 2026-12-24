@@ -3,6 +3,7 @@ uvicorn
 streamlit
 pydantic
 python-dotenv
+argon2-cffi==25.1.0
 requests
 beautifulsoup4
 playwright
@@ -16,6 +17,8 @@ sentence-transformers
 faiss-cpu
 ranx
 opencv-python
+# Actual OCR backend used by src/cv/ocr.py; Paddle packages below are for research only.
+rapidocr-onnxruntime==1.4.4
 scikit-image
 pillow
 paddleocr
@@ -38,3 +41,5 @@ httpx
 # CV imports remain lazy; baseline/CI do not require this executable.
 python-multipart
 pypdfium2
+# PDF export validation and generation tests.
+pypdf

@@ -52,7 +52,7 @@ Minimal. There is no login flow in this contract. The API identifies the caller 
 
 Rules:
 1. Only `reviewer` or `admin` may record a Review. Anyone else gets `403 role_forbidden`.
-2. **The submitter of a change cannot approve it.** If `user_id` of the Review equals `created_by` of the ChangeRequest, an `approve` is refused with `403 self_approval_forbidden`. That user may still `return` or `reject` their own change.
+2. **The label version creator and change submitter cannot approve their own work.** If `user_id` of the Review equals `created_by` of the LabelVersion or its ChangeRequest, an `approve` is refused with `403 self_approval_forbidden`. This includes uploaded labels without a change request and applies to admins too. That user may still `return` or `reject` their own work.
 
 ---
 
