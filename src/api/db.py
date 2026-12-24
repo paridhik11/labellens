@@ -45,6 +45,7 @@ def make_engine(url: str | None = None) -> Engine:
     def _enable_foreign_keys(dbapi_connection, _record) -> None:  # noqa: ANN001
         # SQLite ignores foreign keys unless asked, per connection.
         dbapi_connection.execute("PRAGMA foreign_keys=ON")
+        dbapi_connection.execute("PRAGMA busy_timeout=30000")
 
     return engine
 

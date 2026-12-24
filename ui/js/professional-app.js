@@ -12,7 +12,12 @@
 (function() {
   let activeScreen = 'D4 Inspect';
 
-  function init() {
+  async function init() {
+    const auth = window.LabelLensData.CONFIG.mode === 'api' ? window.LabelLensAuth : null;
+    const session = auth ? await auth.ready() : null;
+    if (session && session.mode === 'secure') {
+      window.LabelLensData.CONFIG.currentUserHeader = session.user.user_id;
+    }
     setupNav();
     setupUserSwitch();
     setupScreenListeners();
@@ -46,6 +51,7 @@
 
   /** api mode: choose which demo user acts (X-User-Id). Approval needs a reviewer, never the author of the change. */
   function setupUserSwitch() {
+    if (window.LabelLensAuth && window.LabelLensAuth.mode() === 'secure') return;
     const D = window.LabelLensData;
     if (!D || D.CONFIG.mode !== 'api') return;
     const badge = document.getElementById('headerUserBadge');

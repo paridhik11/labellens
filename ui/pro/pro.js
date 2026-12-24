@@ -121,7 +121,7 @@
   const secs = () => Math.floor((Date.now() - S.busyStart) / 1000);
   const fmtVal = (v) => (v === TEST_UDI ? `${esc(v)} <span class="badge warn">TEST</span>` : esc(v || ''));
   const when = (t) => esc(String(t || '').replace('T', ' ').replace('Z', ' UTC'));
-  const isEditor = () => S.role === 'editor';
+  const isEditor = () => S.role === 'editor' || S.role === 'admin';
 
   function btn(act, label, o) {
     const opt = o || {};
@@ -187,6 +187,7 @@
   }
 
   function setRole(role) {
+    if (window.LabelLensAuth && window.LabelLensAuth.mode() === 'secure') return;
     if (S.busy) return;
     S.role = role;
     A.setUser(A.USERS[role]);
@@ -744,6 +745,7 @@
   }
 
   function roleNote(needed) {
+    if (S.role === 'admin') return '';
     if (needed === 'editor' && !isEditor()) return '<div class="note" data-testid="role-note">This step is for an Editor. Switch to Editor at the top of the page.</div>';
     if (needed === 'reviewer' && isEditor()) return '<div class="note" data-testid="role-note">Approval is for a Reviewer. Switch to Reviewer at the top of the page.</div>';
     return '';
@@ -1434,7 +1436,10 @@
 
   function render() {
     $('#proTitle').textContent = S.product ? S.product.record.name : 'LabelLens Professional';
-    document.querySelectorAll('[data-role]').forEach((b) => { b.classList.toggle('on', b.dataset.role === S.role); b.disabled = !!S.busy; b.setAttribute('aria-pressed', String(b.dataset.role === S.role)); });
+    const secure = window.LabelLensAuth && window.LabelLensAuth.mode() === 'secure';
+    const roles = document.querySelector('.pro-roles');
+    if (roles) roles.style.display = secure ? 'none' : '';
+    document.querySelectorAll('[data-role]').forEach((b) => { b.classList.toggle('on', b.dataset.role === S.role); b.disabled = !!S.busy || secure; b.setAttribute('aria-pressed', String(b.dataset.role === S.role)); });
     $('#proWho').textContent = S.me ? `${S.me.name} (${S.me.role})` : '';
     renderSteps();
     const views = { lab: renderLab, products: renderProducts, add: renderAdd, check: renderCheck, change: renderChange, artwork: renderArtwork, review: renderReview, export: renderExport };
@@ -1596,8 +1601,10 @@
 
   // ---------------------------------------------------------------- start
 
-  function start() {
-    A.setUser(A.USERS.editor);
+  async function start() {
+    const session = window.LabelLensAuth ? await window.LabelLensAuth.ready() : null;
+    if (session && session.mode === 'secure') { S.me = session.user; S.role = session.user.role; }
+    else A.setUser(A.USERS.editor);
     healthLoop();
     setInterval(healthLoop, 5000);
     const m = /product=([^&]+)/.exec(location.hash);

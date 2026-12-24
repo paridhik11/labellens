@@ -25,7 +25,7 @@ from src.api.store import new_id
 MAX_RUNNING = 2  # a public scan uses a CPU for up to a minute; more than this at once is answered with 429
 SLOTS = threading.BoundedSemaphore(MAX_RUNNING)
 PUBLIC_USER = "public"  # Job.created_by for an anonymous request
-REAL_PUBLIC_SCAN_ID = r"^pscn_[0-9a-f]{8}$"
+REAL_PUBLIC_SCAN_ID = r"^pscn_(?:[0-9a-f]{8}|[0-9a-f]{32})$"
 
 
 def latest(session: Session, scan_id: str) -> PublicScan | None:

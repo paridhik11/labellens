@@ -1,8 +1,9 @@
 """Database tables (see docs/contracts/DATA_MODEL.md).
 
 Design rules, in plain words:
-- Every table except `users` is append-only. SQLite triggers (src/api/db.py) reject UPDATE and DELETE,
+- Business and audit tables are append-only. SQLite triggers (src/api/db.py) reject UPDATE and DELETE,
   so an edit is always a new row with the next version number.
+- Users, credentials, sessions, login throttles and job delivery state are mutable infrastructure.
 - No table has a `status` column. Status is computed from the Review and CheckResult rows
   (src/api/status.py). `closed` on a change and `resulting_status` on a review are also computed.
 - `seq` columns are autoincrement counters that break ties between rows with the same timestamp.
@@ -19,7 +20,7 @@ from src.api.db import Base
 
 
 class User(Base):
-    """A person who can call the API (editor, reviewer or admin). Identified by the X-User-Id header."""
+    """A professional account (editor, reviewer or admin), identified by a verified session in secure mode."""
 
     __tablename__ = "users"
     __table_args__ = (CheckConstraint("role IN ('editor','reviewer','admin')", name="ck_user_role"),)
@@ -27,6 +28,47 @@ class User(Base):
     user_id: Mapped[str] = mapped_column(String, primary_key=True)
     name: Mapped[str] = mapped_column(String)
     role: Mapped[str] = mapped_column(String)
+
+
+class AuthCredential(Base):
+    """Mutable password credentials, separate from append-only product and audit records."""
+
+    __tablename__ = "auth_credentials"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    disabled: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AuthSession(Base):
+    """Revocable session; only a fingerprint of the cookie token is stored."""
+
+    __tablename__ = "auth_sessions"
+    token_hash: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.user_id"), index=True)
+    csrf_token: Mapped[str] = mapped_column(String)
+    expires_at: Mapped[float] = mapped_column(Float, index=True)
+
+
+class LoginThrottle(Base):
+    """Shared login-failure counters, so multiple server processes enforce the same limits."""
+
+    __tablename__ = "login_throttles"
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    failures: Mapped[int] = mapped_column(Integer)
+    window_start: Mapped[float] = mapped_column(Float)
+
+
+class JobTask(Base):
+    """Mutable delivery state for durable work; business job history stays append-only."""
+
+    __tablename__ = "job_tasks"
+    job_id: Mapped[str] = mapped_column(String, primary_key=True)
+    operation: Mapped[str] = mapped_column(String)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    state: Mapped[str] = mapped_column(String, index=True, default="queued")
+    created_at: Mapped[float] = mapped_column(Float)
+    deadline: Mapped[float | None] = mapped_column(Float, nullable=True)
+    owner: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Product(Base):

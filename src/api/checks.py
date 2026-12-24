@@ -29,7 +29,7 @@ from src.common.schemas import LabelExtraction, ProductRecord
 DISCLAIMER = "Draft generated for review. Not a compliance determination."
 RASTER_SUFFIXES = (".png", ".jpg", ".jpeg")
 JOB_KINDS = {"inspection": "inspect", "self_check": "recheck"}
-REAL_JOB_ID = re.compile(r"^job_[0-9a-f]{8}$")  # new_id("job"); the mock jobs use other ids such as job_inspect_0001
+REAL_JOB_ID = re.compile(r"^job_(?:[0-9a-f]{8}|[0-9a-f]{32})$")  # accept existing and new opaque tickets
 
 
 def files_dir() -> Path:

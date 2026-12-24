@@ -23,7 +23,7 @@ MOCK_DIR = Path(__file__).resolve().parent / "mock"
 HTTP_METHODS = ("get", "post", "put", "patch", "delete")
 DEFAULT_STATE_ORDER = ("success", "loading", "approved", "empty")
 # Implemented outside the router (main.py) or real: never mocked.
-NOT_MOCKED = REAL_OPERATIONS | {"getHealth"}
+NOT_MOCKED = REAL_OPERATIONS | {"getHealth", "loginSession", "getAuthSession", "logoutSession"}
 
 
 def load_spec() -> dict[str, Any]:

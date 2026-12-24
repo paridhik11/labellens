@@ -6,6 +6,10 @@ CSD358 Information Retrieval course project. Team: Pari, Parth, Ishanvi.
 
 > LabelLens supports human reviewers. It does not certify compliance or authenticity. Every flag and every generated label is a proposal with evidence attached, and a human approves or rejects it.
 
+Professional pages now require password login by default. Jobs persist in SQLite and run in supervised child
+processes. See [secure setup and job recovery](docs/AUTH_AND_JOBS.md) before starting the app, and
+[measured photo orientation results](docs/PHOTO_ORIENTATION_RESULTS.md) for the scope of the latest CV change.
+
 ## 1. Problem
 
 Reviewing a medical label means checking text, symbols, barcodes and warnings against product specs, regulations and the previous label version. When a product detail changes, someone must also work out which labels need revising, produce the new artwork, and check the printed result. Doing this by hand across documents and systems is slow and easy to get wrong.
@@ -59,14 +63,14 @@ Printed photo -> perspective correction -> compare with approved revision -> dis
 |---|---|
 | Language | Python 3.12 |
 | Backend | FastAPI |
-| Frontend | Next.js, Tailwind (mock JSON first) |
+| Frontend | Static HTML, CSS and JavaScript, served by the demo API |
 | Lexical IR | Own inverted index, BM25, TF-IDF |
 | Dense IR | sentence-transformers, FAISS |
-| OCR, vision | PaddleOCR (Tesseract fallback), OpenCV |
-| Barcodes | zxing-cpp (decode), treepoem or bwip-js (GS1 generate) |
-| Artwork | SVG templates with named slots, cairosvg or reportlab for PDF in mm |
-| Storage | SQLite or Postgres, local file storage first, Supabase later if time |
-| RAG | Claude API with a strict citation prompt |
+| OCR, vision | RapidOCR with ONNX Runtime, Tesseract photo reader, OpenCV |
+| Barcodes | zxing-cpp for decoding and deterministic GS1 generation |
+| Artwork | Named template slots, ReportLab PDF in mm and editable SVG |
+| Storage | SQLite with append-only history and local content-addressed files |
+| RAG | Cited extractive passages by default, optional local Ollama model |
 | Experiments | pandas, ranx or own metrics |
 
 ## 6. Repo layout
@@ -75,11 +79,48 @@ Printed photo -> perspective correction -> compare with approved revision -> dis
 src/ir/ crawl/ cv/ gen/ rag/ api/ common/
 data/raw processed eval synthetic symbols
 docs/   product spec, generation, workflow, evaluation, team plan, API contract
-ui/     Next.js app and ui/mock JSON
+ui/     static Professional/Public pages and browser check scripts
 tests/
 ```
 
-## 7. Setup and run the demo (Windows PowerShell)
+## 7. Setup and run the demo
+
+Use Python 3.12. The demo dependencies are in `requirements-demo.txt`; `requirements.txt` also
+contains research tools that are not needed to run the demo. Keep a dedicated environment so
+commands do not accidentally use another Python installation. See the
+[Python environment guide](https://docs.python.org/3.12/library/venv.html).
+
+### macOS and Linux
+
+From the repository root, with a Python 3.12 executable available:
+
+```sh
+python3.12 -m venv .venv312
+.venv312/bin/python -m pip install -r requirements-demo.txt
+.venv312/bin/python -m pip check
+.venv312/bin/python scripts/run_demo.py
+```
+
+System Tesseract is required for public photo reading. Poppler's `pdftoppm` is used by the
+independent PDF export tests. The static UI needs no Node build. Browser checks under `ui/tools/`
+additionally require Node, Playwright and a compatible Chromium installation.
+
+Run `make verify-environment` to verify Python 3.12, every direct demo pin, environment isolation and
+native OCR/preview tools. A [phone-photo evaluation guide](docs/PHONE_PHOTO_EVALUATION.md) explains the
+human-referenced data needed before making real phone accuracy claims.
+
+The Makefile uses `.venv312/bin/python` for every runtime command. `make setup PYTHON=/path/to/python3.12`
+creates that environment and installs the demo dependencies. `make demo`, `make test`, `make test-all`
+and `make lint` then use it consistently. To use an existing environment, pass
+`RUN_PYTHON=/path/to/its/python` to these targets. `make test-all` includes the additional tests
+under `src/cv/` and `src/gen/`; `make test-models` runs the separately marked real-model checks.
+
+API configuration uses `LABELLENS_DB_URL`, `LABELLENS_FILES_DIR` and `LABELLENS_PUBLIC_BASE_URL`.
+`.env.example` lists these settings. Export them in the shell, or use Uvicorn's `--env-file .env`
+when starting the API directly. `scripts/run_demo.py` sets a separate demo database and matching
+files directory itself. The API uses SQLite; the legacy `DATABASE_URL` setting is not its configuration.
+
+### Windows PowerShell
 
 Needs Python 3.12 and about 6 GB of disk (PyTorch and the models). From a fresh clone:
 
@@ -107,18 +148,28 @@ First run on a new machine:
 Check that everything works, in a second terminal while the demo runs:
 
 ```powershell
-.venv312\Scripts\python.exe scripts\demo_e2e.py
+.venv312\Scripts\python.exe scripts\demo_e2e.py --strict
 ```
 
 It calls the real running API with the real extractor on a rendered golden package and on one synthetic photo and prints PASS,
-PASS (mock), FALLBACK or FAIL per stage. Developer checks: `python -m pytest -q -m "not slow"` (994 passed, 9 skipped at the last merge) and `ruff check src tests`. The UI check script covers 67 states in mock and api mode.
+PASS (mock), FALLBACK or FAIL per stage. Developer checks: `python -m pytest -q -m "not slow"`,
+`python -m pytest -q tests src/cv src/gen -m "not slow"` and `python -m ruff check src tests`.
+CI checks the supported Python 3.12 runtime with the complete demo requirements, including vision and generation; model-dependent tests
+remain a separate local check. The UI check script covers mock and API modes.
 Always run Python as `python -m ...` or `python scripts/...` from the repo root.
+
+`--strict` makes verification fail if a stage uses mock responses or seeded substitute data.
+Without it the checker stays tolerant for rehearsals and reports substitutions in its summary.
+Recorded local results, exact commands, evidence files and remaining limits are in
+[the reproducibility report](docs/REPRODUCIBILITY.md). A real public upload/confirmation/answer
+browser check is available as `ui/tools/public_smoke.cjs`.
 
 ### Demo script
 
 The click path for the live demo (about 6 minutes, with what to say and what to avoid) is `docs/DEMO_SCRIPT.md`. The overview below is the longer version.
 
-Users are stubs chosen by the `X-User-Id` header (`usr_demo_editor`, `usr_demo_reviewer`, `usr_demo_admin`), no login.
+Sign in with provisioned editor and reviewer accounts. Only explicit `--demo-auth` mode uses the historical
+`X-User-Id` demonstration identities. The API checker reads optional separate test credentials from `.env`.
 Everything below is also one `demo_e2e.py` run.
 
 1. **Product and template.** Register a product and its label template (millimetres, named slots). The seed already holds `Golden Pump (demo)`.

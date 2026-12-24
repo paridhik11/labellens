@@ -3,7 +3,8 @@ info:
   title: LabelLens API
   version: 0.1.0-contract
   description: |
-    Contract for the LabelLens website (Step 19c). Not implemented yet; src/api/main.py only has /health.
+    Implemented LabelLens website contract. Password sessions are the default for professional operations.
+    Writes require X-CSRF-Token from login or session discovery. See docs/AUTH_AND_JOBS.md.
     Field names follow src/common/schemas.py wherever a model exists. Shapes that schemas.py lacks are
     listed in docs/contracts/SCHEMA_CHANGE_REQUESTS.md (CR-n) and defined here in the meantime.
     The professional device module (tag "device") and the public medicine module (tag "public") share
@@ -14,7 +15,7 @@ servers:
   - url: http://localhost:8000
     description: Local development server (FastAPI, src/api/main.py)
 security:
-  - UserHeader: []
+  - CookieAuth: []
 tags:
   - name: device
     description: Professional workspace for medical device label teams.
@@ -24,6 +25,52 @@ tags:
     description: Jobs and health.
 
 paths:
+  /auth/login:
+    post:
+      tags: [common]
+      operationId: loginSession
+      summary: Sign in using a provisioned account and set a revocable HttpOnly session cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id, password]
+              properties:
+                user_id: {type: string, minLength: 1, maxLength: 128}
+                password: {type: string, minLength: 1, maxLength: 256}
+      responses:
+        "200": {description: "Authenticated user, mode and CSRF token; session cookie set"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Origin forbidden}
+        "413": {description: Login body exceeds 4096 bytes}
+        "422": {$ref: "#/components/responses/Invalid"}
+        "429": {description: Login temporarily throttled}
+  /auth/session:
+    get:
+      tags: [common]
+      operationId: getAuthSession
+      summary: Discover authentication mode and current session without exposing its cookie
+      security: []
+      responses:
+        "200": {description: "Mode, authenticated flag and, for a live session, user and CSRF token"}
+  /auth/logout:
+    post:
+      tags: [common]
+      operationId: logoutSession
+      summary: Revoke the current session and clear its cookie
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: {type: string}
+      responses:
+        "200": {description: Session revoked}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {description: Invalid CSRF token or origin}
   /health:
     get:
       tags: [common]
@@ -45,7 +92,7 @@ paths:
     get:
       tags: [common]
       operationId: getCurrentUser
-      summary: The user named by the X-User-Id header stub
+      summary: The user verified by the current password session
       responses:
         "200":
           description: Current user
@@ -53,7 +100,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/User"}
         "401":
-          description: Header missing or unknown user
+          description: Missing or invalid session, or unknown identity in explicit local demo mode
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -65,14 +112,14 @@ paths:
       summary: Poll a long running job (scan, generate, print verify, slow inspect or re-check). Feeds every loading state.
       security:
         - {}
-        - UserHeader: []
+        - CookieAuth: []
       parameters:
         - $ref: "#/components/parameters/JobId"
       responses:
         "200":
           description: |
-            Job state. Jobs started by inspectLabel and recheckArtwork are real. A job id this server never issued
-            (the scan and generate jobs are still mocks) is answered with the mock job and the header X-Mock.
+            Real job state. Professional jobs require a session; public and anonymous jobs use an unguessable id.
+            Legacy demonstration ids may return a marked mock response. Actual issued ids never use mock results.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Job"}
@@ -407,7 +454,7 @@ paths:
       summary: Retrieve requirement passages (Evidence screen). Module is required and never mixed.
       security:
         - {}
-        - UserHeader: []
+        - CookieAuth: []
       requestBody:
         required: true
         content:
@@ -719,13 +766,13 @@ paths:
         "403":
           description: |
             role_forbidden (caller is not reviewer or admin) or self_approval_forbidden (caller created
-            the change and tried to approve it).
+            the label version or its change and tried to approve it).
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
               examples:
                 self_approval:
-                  summary: The submitter of a change cannot approve it
+                  summary: The label creator or change submitter cannot approve their own work
                   value:
                     error: self_approval_forbidden
                     message: The user who submitted this change cannot approve it. Ask another reviewer.
@@ -1157,8 +1204,7 @@ paths:
         content never mix. There is no banner and no matched label. An abstained answer may carry `sources`
         (CR-18): verbatim passages shown when generation was off or failed verification. They are not an answer.
       security:
-        - {}
-        - UserHeader: []
+        - CookieAuth: []
       parameters:
         - name: mode
           in: query
@@ -1190,13 +1236,17 @@ paths:
 
 components:
   securitySchemes:
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: labellens_session
+      description: Revocable password session. Writes require X-CSRF-Token. Login and session return that token.
     UserHeader:
       type: apiKey
       in: header
       name: X-User-Id
       description: |
-        Stub for the signed-in user (a user_id such as usr_demo_editor). There is no login flow in this
-        contract; a later session or login replaces the header without changing the User shape.
+        Explicit loopback demo mode only (LABELLENS_AUTH_MODE=demo). Ignored in secure mode.
 
   parameters:
     ProductId:
@@ -1233,7 +1283,7 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
     Unauthorized:
-      description: X-User-Id header missing or user unknown (unknown_user)
+      description: Session missing, expired or revoked; in explicit demo mode, user header missing or unknown.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -1325,7 +1375,7 @@ components:
         details: {type: object}
     User:
       type: object
-      description: Minimal user (CR-16). Identified by the X-User-Id header stub; no login flow.
+      description: Professional user resolved from a verified session; identity headers work only in explicit local demo mode.
       required: [user_id, name, role]
       additionalProperties: false
       properties:

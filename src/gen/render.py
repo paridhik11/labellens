@@ -28,6 +28,8 @@ from src.common.schemas import Flag, IdentifierRequired, ProductRecord
 from src.cv.barcode import parse_gs1
 from src.gen.symbols import SUPPORTED_SYMBOLS
 
+PREVIEW_TIMEOUT_S = 120.0
+
 
 @dataclass
 class RenderResult:
@@ -380,11 +382,15 @@ def _render_package(
     canvas.showPage()
     canvas.save()
     pdf_path.write_bytes(buffer.getvalue())
-    subprocess.run(
-        [executable, "-singlefile", "-png", "-r", "300", str(pdf_path), str(output_dir / "label")],
-        check=True,
-        capture_output=True,
-    )
+    try:
+        subprocess.run(
+            [executable, "-singlefile", "-png", "-r", "300", str(pdf_path), str(output_dir / "label")],
+            check=True,
+            capture_output=True,
+            timeout=PREVIEW_TIMEOUT_S,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"PDF preview timed out after {PREVIEW_TIMEOUT_S:g} seconds; no draft was saved.") from error
     preview = output_dir / "label.png"
     previous_fields = previous_manifest["fields"] if previous_manifest else {}
     changes = [

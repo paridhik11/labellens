@@ -1,0 +1,16 @@
+{
+  "name": "exif-orientation-v1",
+  "frozen_before_measurement": true,
+  "development_seeds": [713, 714],
+  "validation_seeds": [931, 932],
+  "orientations": [1, 2, 6],
+  "conditions": ["clean", "scan", "photo"],
+  "scan": "0.75 scale down and back up, bilinear interpolation; simulated scan",
+  "photo": "existing moderate augmentation, fixed per-label seed; simulated camera",
+  "encoding": "JPEG quality 95, no chroma subsampling, EXIF orientation written explicitly",
+  "metric": "exact observed OCR line after case and whitespace normalization, six generated text fields",
+  "baseline": "PIL convert RGB without EXIF normalization, as the previous server readers did",
+  "candidate": "Pillow exif_transpose then convert RGB; same OCR engine and parameters",
+  "scope": "two synthetic labels per split, one template family, correlated orientation variants; no real-phone accuracy claim",
+  "selection": "no model, threshold, vocabulary or extraction-rule tuning; validation is reported once"
+}

@@ -1,0 +1,5 @@
+PASS anonymous advanced page requires sign-in
+PASS wrong password displays an error without entering the workspace
+PASS verified account shown with no identity selector
+PASS sign-out returns to login and rejects the previous cookie
+4 authentication checks, 0 FAIL

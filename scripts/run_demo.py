@@ -205,6 +205,8 @@ def warm_and_seed(base: str, golden: bool, caps: dict[str, bool], live: bool = F
             "question": "what are the warnings", "product_id": "med_346141b5"}, timeout=300)),
         ("professional answer", lambda: requests.post(base + "/ask", json={"question": "date format on a label"}, timeout=300)),
     ):
+        if name == "professional answer" and os.environ.get("LABELLENS_AUTH_MODE") != "demo":
+            continue
         started = time.time()
         try:
             print(f"warm-up: {name} {call().status_code} in {time.time() - started:.1f} s", flush=True)
@@ -217,7 +219,7 @@ def warm_and_seed(base: str, golden: bool, caps: dict[str, bool], live: bool = F
         rows = warm(base, log=lambda line: print(line, flush=True))
         ready = sum(r.get("state") == "done" for r in rows)
         print(f"warm-up: live DailyMed labels ready {ready} of {len(rows)}", flush=True)
-    if not golden:
+    if not golden or os.environ.get("LABELLENS_AUTH_MODE") != "demo":
         return
     api = f.Api(base)
     existing = api.ok("GET", "/products")["items"]
@@ -254,7 +256,10 @@ def main() -> int:
     ap.add_argument("--skip-indexes", action="store_true", help="do not copy or build dense indexes")
     ap.add_argument("--no-golden", action="store_true", help="do not seed the golden package")
     ap.add_argument("--warm", action="store_true", help="prefetch the demo live DailyMed labels")
+    ap.add_argument("--demo-auth", action="store_true", help="enable local-only demo identity headers instead of login")
     args = ap.parse_args()
+    if args.demo_auth:
+        os.environ["LABELLENS_AUTH_MODE"] = "demo"
 
     caps = check_environment()
     have_models = caps["retrieval models (sentence-transformers)"] and (args.skip_indexes or ensure_models())
@@ -295,7 +300,10 @@ def main() -> int:
     print(f"  public medicine page    {base}/public/medicine")
     print(f"  UI                      {base + '/ui/' if ui else 'no UI in the repo (ui/index.html); use /docs'}")
     print(f"  checker retrieval       {method}")
-    print("  demo users (X-User-Id)  usr_demo_editor, usr_demo_reviewer, usr_demo_admin")
+    if os.environ.get("LABELLENS_AUTH_MODE") == "demo":
+        print("  DEMO identity headers   usr_demo_editor, usr_demo_reviewer, usr_demo_admin (local only)")
+    else:
+        print("  authentication          password login; provision accounts with python -m src.api.auth_cli")
     print(f"  check everything        python scripts/demo_e2e.py --base {base}")
     print("=" * 64 + "\n", flush=True)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")

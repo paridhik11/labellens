@@ -1,0 +1,37 @@
+........................................................................ [  4%]
+..............................................s......................... [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 31%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 54%]
+........................................................................ [ 59%]
+.........................................................s.............. [ 63%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 82%]
+........................................................................ [ 86%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+................................................................         [100%]
+=============================== warnings summary ===============================
+tests/test_workflow_auth_client.py::test_workflow_client_preserves_verified_actor_separation
+  /opt/anaconda3/envs/labellens-cv/lib/python3.12/site-packages/httpx2/_client.py:1107: StarletteDeprecationWarning: You should not use the 'timeout' argument with the TestClient. See https://github.com/Kludex/starlette/issues/1108 for more information.
+    return self.request(
+
+tests/test_workflow_auth_client.py::test_workflow_client_preserves_verified_actor_separation
+  /opt/anaconda3/envs/labellens-cv/lib/python3.12/site-packages/httpx2/_client.py:1198: StarletteDeprecationWarning: You should not use the 'timeout' argument with the TestClient. See https://github.com/Kludex/starlette/issues/1108 for more information.
+    return self.request(
+
+tests/test_workflow_auth_client.py::test_workflow_client_preserves_verified_actor_separation
+  /Users/parthagarwal/Projects/labelens/scripts/demo_flow.py:88: StarletteDeprecationWarning: You should not use the 'timeout' argument with the TestClient. See https://github.com/Kludex/starlette/issues/1108 for more information.
+    response = client.request(method, self.base + path, headers=headers, timeout=timeout, **kwargs)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1574 passed, 2 skipped, 3 warnings in 309.51s (0:05:09)

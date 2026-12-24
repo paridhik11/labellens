@@ -260,10 +260,12 @@
     if (window.LabelLensData.CONFIG.mode !== 'api') { renderBodyD7(container, state, meta, data); return; }
     const vid = (window.LabelLensData.CONFIG.ids || {}).version_id;
     const user = window.LabelLensData.CONFIG.currentUserHeader;
+    const accountHelp = window.LabelLensAuth && window.LabelLensAuth.mode() === 'secure'
+      ? '(signed-in account)' : '(switch in the header)';
     container.innerHTML = `
       <div class="card" style="margin-bottom: 16px;" data-testid="recheck-card">
         <div class="card-header-clean font-semibold text-sm">Re-check a generated version (live)</div>
-        <div class="text-xs text-muted">Version: ${vid ? '<code>' + esc(vid) + '</code>' : 'none yet. Generate a draft in Changes first, or open the page with ?version=...'} | Acting as <code id="d7Acting">${esc(user)}</code> (switch in the header)</div>
+        <div class="text-xs text-muted">Version: ${vid ? '<code>' + esc(vid) + '</code>' : 'none yet. Generate a draft in Changes first, or open the page with ?version=...'} | Acting as <code id="d7Acting">${esc(user)}</code> ${accountHelp}</div>
         <div class="flex-row" style="gap: 8px; margin-top: 8px;">
           <button class="btn btn-primary btn-sm" type="button" id="btnLiveRecheck" ${vid ? '' : 'disabled aria-disabled="true"'}>Run re-check</button>
         </div>
